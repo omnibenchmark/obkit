@@ -82,3 +82,11 @@ def test_cli_writes_the_output_path(tmp_path):
         ]
     )
     assert len(out.read_text().splitlines()) == 3
+
+
+def test_cli_members_mode_lists_paths(tmp_path):
+    out = tmp_path / "members.tsv"
+    main(["--manifest", str(_manifest(tmp_path)), "--output", f"m={out}", "--from", "graph", "--mode", "members"])
+    header, *rows = [line.split("\t") for line in out.read_text().splitlines()]
+    assert header[-2:] == ["output_id", "path"] and len(rows) == 2
+    assert rows[0][-1].endswith("a.json")

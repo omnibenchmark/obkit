@@ -11,6 +11,7 @@ dependencies.
 | module   | purpose |
 |----------|---------|
 | `logger` | Structured JSONL lifecycle event logging — drop phase-boundary anchors into a log file so downstream tooling can attribute profiler samples to named phases of a rule. [Wire format spec.](docs/spec-logger.md) |
+| `collector` | Read an omnibenchmark gather manifest (`--manifest`, lineage.json v2) and collect every member's TSV/CSV/JSON into one table, with one lineage column per stage. Python only; also an omnibenchmark module (`entrypoint: collect`). |
 | `prof`   | Parse and align profiler output (denet, Snakemake bench files) with logger events for per-phase resource attribution. *(in progress)* |
 
 ## Language implementations

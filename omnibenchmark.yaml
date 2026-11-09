@@ -1,0 +1,4 @@
+# This repo doubles as an omnibenchmark module, so a plan can use the collector
+# directly as a gather stage's module (api >= 0.8.0, --manifest).
+entrypoints:
+  collect: python/obkit/collector/__main__.py

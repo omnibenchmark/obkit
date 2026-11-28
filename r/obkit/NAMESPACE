@@ -1,3 +1,5 @@
+export(parse_entrypoint_args)
+export(log_values)
 export(logger_init)
 export(logger_emit)
 export(read_aggregates)

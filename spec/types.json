@@ -1,0 +1,9 @@
+{
+	"description": "Param type names for obkit.parse (Python) and cli_*() (R)",
+	"types": {
+		"character": { "aliases": ["string"], "r": "character", "python": "str" },
+		"integer": { "aliases": [], "r": "integer", "python": "int" },
+		"numeric": { "aliases": ["number", "double"], "r": "double", "python": "float" },
+		"logical": { "aliases": ["boolean"], "r": "logical", "python": "bool" }
+	}
+}

@@ -22,6 +22,20 @@ jobs:
       - name: Test
         run: pytest
         working-directory: python
+      - name: Type check
+        run: mypy --strict obkit/parse
+        working-directory: python
+
+  generated:
+    name: Generated files are current
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Check spec/ outputs
+        run: python spec/generate.py --check
 
   ruff:
     name: Ruff lint

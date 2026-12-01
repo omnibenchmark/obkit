@@ -35,6 +35,8 @@ jobs:
           python-version: "3.12"
       - name: Install build
         run: python -m pip install --upgrade build
+      - name: Check generated files
+        run: python spec/generate.py --check
       - name: Build
         working-directory: python
         run: python -m build

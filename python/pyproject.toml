@@ -39,6 +39,9 @@ Issues = "https://github.com/omnibenchmark/obkit/issues"
 include = ["obkit*"]
 exclude = ["tests*"]
 
+[tool.setuptools.package-data]
+obkit = ["py.typed"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 

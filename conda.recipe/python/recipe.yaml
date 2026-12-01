@@ -29,6 +29,7 @@ tests:
         - obkit
         - obkit.logger
         - obkit.prof
+        - obkit.parse
       pip_check: true
 
 about:

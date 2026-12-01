@@ -1,0 +1,8 @@
+{
+  "stage": "summarise",
+  "version": "0.1.0",
+  "args": [
+    { "flag": "--from-files", "type": "path", "help": "Gather manifest" },
+    { "flag": "--labels_tsv", "type": "path", "help": "Reference labels" }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "stage": "score",
+  "version": "0.1.0",
+  "args": [
+    { "flag": "--scores.tsv", "dest": "scores", "type": "path", "help": "Scores table" },
+    { "flag": "--labels.tsv", "type": "path", "help": "Reference labels" }
+  ]
+}

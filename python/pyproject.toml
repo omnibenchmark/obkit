@@ -9,7 +9,7 @@ description = "Utility toolkit for omnibenchmark modules and Snakemake workflows
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.11"
-authors = [{ name = "Omnibenchmark Contributors" }]
+authors = [{ name = "Ben Carrillo" }, { name = "Atreya Choudhury" }]
 keywords = ["omnibenchmark", "snakemake", "benchmarking", "logging", "profiling"]
 classifiers = [
     "Development Status :: 3 - Alpha",

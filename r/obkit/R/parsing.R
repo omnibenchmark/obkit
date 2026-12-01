@@ -1,112 +1,242 @@
-#' Parse the command line of a benchmark entrypoint
-#'
-#' Parses every `--key value` (or `--key=value`) pair on the command line
-#' into a named list. No arguments need to be declared.
-#'
-#' Rules:
-#' * `--key value` and `--key=value` both set `key`; dashes in the key become
-#'   underscores (`--n-comp` gives `n_comp`).
-#' * A `--key` followed by another `--key`, or by nothing, is a flag and is
-#'   `TRUE`.
-#' * A key given more than once collects its values into a vector.
-#' * `--output key=path` may be repeated; the pairs are collected into a
-#'   named list in `$output` (for example `args$output$methods_pca`).
-#'   `$output` is always present, possibly as an empty list.
-#' * With `convert = TRUE`, values are converted with
-#'   [utils::type.convert()], so `"50"` becomes `50L`, `"0.5"` becomes `0.5`
-#'   and `"TRUE"` becomes `TRUE`. Output paths are never converted.
-#'
-#' @param args Character vector of command-line tokens. Defaults to the
-#'   script's own arguments; pass a vector to test interactively.
-#' @param convert Convert values to numbers or logicals where possible.
-#'
-#' @return A named list of parsed arguments, with `output` as a named list of
-#'   paths.
-#'
-#' @examples
-#' args <- parse_entrypoint_args(c(
-#'   "--name", "osca", "--n_comp", "50",
-#'   "--output", "methods_pca=out/pca.tsv",
-#'   "--output", "methods_hvgs=out/hvgs.tsv"
-#' ))
-#' args$name
-#' args$n_comp
-#' args$output$methods_pca
-#'
-#' @importFrom utils type.convert
-#' @export
-parse_entrypoint_args <- function(args = commandArgs(trailingOnly = TRUE),
-                                  convert = TRUE) {
-  out <- list()
-  i <- 1
-  while (i <= length(args)) {
-    tok <- args[i]
-    if (!startsWith(tok, "--"))
-      stop("unexpected command-line argument: ", tok, call. = FALSE)
-    key <- sub("^--", "", tok)
-    if (grepl("=", key, fixed = TRUE)) {
-      val <- sub("^[^=]*=", "", key)
-      key <- sub("=.*$", "", key)
-    } else if (i < length(args) && !startsWith(args[i + 1], "--")) {
-      val <- args[i + 1]
-      i <- i + 1
-    } else {
-      val <- "TRUE"
-    }
-    key <- gsub("-", "_", key)
-    out[[key]] <- c(out[[key]], val)
-    i <- i + 1
-  }
+# Fallback for R < 4.4, where `%||%` is not in base.
+`%||%` <- function(x, y) if (is.null(x)) y else x
 
-  if (convert) {
-    for (nm in setdiff(names(out), "output")) {
-      out[[nm]] <- type.convert(out[[nm]], as.is = TRUE)
-    }
-  }
-
-  outputs <- out$output
-  bad <- !grepl("=", outputs, fixed = TRUE)
-  if (any(bad))
-    stop("--output must be key=path; got: ", paste(outputs[bad], collapse = ", "),
-         call. = FALSE)
-  keys <- sub("=.*$", "", outputs)
-  if (anyDuplicated(keys))
-    stop("duplicate --output key: ",
-         paste(unique(keys[duplicated(keys)]), collapse = ", "), call. = FALSE)
-  out$output <- stats::setNames(as.list(sub("^[^=]*=", "", outputs)), keys)
-
-  out
+# Map schema/user type names onto argparser types; `logical` becomes a flag.
+.cli_type <- function(type) {
+  type <- type %||% "character"
+  switch(type,
+    integer = "integer",
+    number = , numeric = , double = "numeric",
+    logical = "logical",
+    "character")
 }
 
+.cli_add <- function(p, flag, type, help = "") {
+  type <- .cli_type(type)
+  if (type == "logical")
+    argparser::add_argument(p, flag, help = help, flag = TRUE)
+  else
+    argparser::add_argument(p, flag, help = help, type = type)
+}
 
-#' Log named values to stdout
+# A CLI spec accumulates schema args, params and outputs; the argparser parser
+# is only built at parse time, so the cli_*() steps can come in any order.
+.new_cli <- function() {
+  structure(list(description = NULL, args = list(), outputs = character()),
+            class = "obkit_cli")
+}
+
+# Split `...` into the spec (the first element if it is an obkit_cli, else a
+# new one) and the remaining arguments, preserving names.
+.split_cli <- function(...) {
+  dots <- list(...)
+  if (length(dots) && inherits(dots[[1L]], "obkit_cli"))
+    list(ob = dots[[1L]], rest = dots[-1L])
+  else
+    list(ob = .new_cli(), rest = dots)
+}
+
+#' Add arguments from a JSON schema
+#'
+#' Reads the `args` array of a JSON schema file and adds each entry to the
+#' command-line spec. Each entry needs a `flag`, and may have a `help` string
+#' and a `type` (`"integer"`, `"number"` or `"string"`; anything else is
+#' treated as a string).
+#'
+#' The `cli_*()` functions ([cli_schema()], [cli_params()], [cli_outputs()])
+#' can be called in any order, and any of them can start a pipeline. Nothing
+#' is parsed until [cli_parse()].
+#'
+#' @param ... Optionally an `obkit_cli` object (supplied automatically when
+#'   piping), followed by the path to a JSON schema file.
+#' @param description Description shown in the help text. Defaults to the
+#'   `stage` field of the first schema, or its file name if there is none.
+#'
+#' @return An `obkit_cli` object.
+#'
+#' @examples
+#' \dontrun{
+#' args <- cli_schema("src/common/schema/one-data.json") |>
+#'   cli_params(dataset_name = "character", n_comp = "integer") |>
+#'   cli_outputs("rawdata_h5ad", "properties_info") |>
+#'   cli_parse()
+#'
+#' # Any order works
+#' args <- cli_outputs("rawdata_h5ad") |>
+#'   cli_params(n_comp = "integer") |>
+#'   cli_schema("src/common/schema/one-data.json") |>
+#'   cli_parse()
+#' }
+#'
+#' @export
+cli_schema <- function(..., description = NULL) {
+  x <- .split_cli(...)
+  ob <- x$ob
+  path <- x$rest
+  if (length(path) != 1L || !is.character(path[[1L]]) || length(path[[1L]]) != 1L)
+    stop("cli_schema() needs a single schema path", call. = FALSE)
+  path <- path[[1L]]
+  if (!file.exists(path))
+    stop(sprintf("schema not found: %s", path), call. = FALSE)
+  schema <- jsonlite::fromJSON(path, simplifyDataFrame = FALSE)
+  if (is.null(ob$description))
+    ob$description <- description %||% schema$stage %||%
+      tools::file_path_sans_ext(basename(path))
+  for (a in schema$args)
+    ob$args[[length(ob$args) + 1L]] <-
+      list(flag = a$flag, type = a$type, help = a$help %||% "")
+  ob
+}
+
+#' Declare additional parameters
+#'
+#' Adds one `--<name>` argument per named argument in `...`, on top of those
+#' from any schema. May be called more than once, in any order relative to
+#' the other `cli_*()` functions.
+#'
+#' @param ... Optionally an `obkit_cli` object (supplied automatically when
+#'   piping), followed by named arguments `name = "type"`, where type is one
+#'   of `"character"`, `"integer"`, `"numeric"` or `"logical"` (a flag that
+#'   is `TRUE` when present). `"string"` and `"number"` are accepted as
+#'   aliases of `"character"` and `"numeric"`.
+#'
+#' @return An `obkit_cli` object.
+#'
+#' @inherit cli_schema examples
+#' @export
+cli_params <- function(...) {
+  x <- .split_cli(...)
+  ob <- x$ob
+  params <- x$rest
+  if (length(params) &&
+      (is.null(names(params)) || any(names(params) == "")))
+    stop("all parameters must be named, e.g. n_comp = \"integer\"", call. = FALSE)
+  for (nm in names(params))
+    ob$args[[length(ob$args) + 1L]] <-
+      list(flag = paste0("--", nm), type = params[[nm]], help = "")
+  ob
+}
+
+#' Declare the expected outputs
+#'
+#' Declares the output IDs the script produces. At parse time, outputs are
+#' given on the command line as `--output ID=PATH` (or `--output=ID=PATH`),
+#' repeated once per output. Only the first `=` splits ID from PATH, so paths
+#' may contain `=`.
+#'
+#' @param ... Optionally an `obkit_cli` object (supplied automatically when
+#'   piping), followed by output IDs as character strings. May be called
+#'   more than once, in any order relative to the other `cli_*()` functions.
+#'
+#' @return An `obkit_cli` object.
+#'
+#' @inherit cli_schema examples
+#' @export
+cli_outputs <- function(...) {
+  x <- .split_cli(...)
+  ob <- x$ob
+  ids <- unlist(x$rest, use.names = FALSE)
+  if (length(ids) && !is.character(ids))
+    stop("output IDs must be character strings", call. = FALSE)
+  ob$outputs <- unique(c(ob$outputs, ids))
+  ob
+}
+
+#' Parse the command line
+#'
+#' Final step of the `cli_*()` pipeline. Builds the argparser parser from
+#' everything declared so far, extracts the `--output ID=PATH` pairs, then
+#' parses the rest with [argparser::parse_args()]. Output IDs not declared
+#' with [cli_outputs()] are an error; declared outputs that are not supplied
+#' are simply absent from `outputs`.
+#'
+#' @param ob An `obkit_cli` object.
+#' @param argv Character vector of arguments. Defaults to
+#'   `commandArgs(trailingOnly = TRUE)`.
+#'
+#' @return The parsed arguments as a list, with an additional `outputs`
+#'   element: a named list mapping each output ID to its path (empty if no
+#'   `--output` was given).
+#'
+#' @inherit cli_schema examples
+#' @export
+cli_parse <- function(ob, argv = commandArgs(trailingOnly = TRUE)) {
+  if (!inherits(ob, "obkit_cli"))
+    stop("expected an object created by cli_schema(), cli_params() or cli_outputs()",
+         call. = FALSE)
+  p <- argparser::arg_parser(ob$description %||% "")
+  for (a in ob$args) p <- .cli_add(p, a$flag, a$type, a$help)
+
+  outputs <- list()
+  rest <- character()
+  i <- 1L
+  while (i <= length(argv)) {
+    a <- argv[[i]]
+    if (a == "--output" || startsWith(a, "--output=")) {
+      pair <- if (a == "--output") argv[i + 1L] else sub("^--output=", "", a)
+      i <- i + if (a == "--output") 2L else 1L
+      if (is.na(pair) || !grepl("^[^=]+=.+", pair))
+        stop(sprintf("--output wants ID=PATH, got '%s'", pair), call. = FALSE)
+      eq <- regexpr("=", pair, fixed = TRUE)
+      id <- substr(pair, 1L, eq - 1L)
+      if (!id %in% ob$outputs)
+        stop(sprintf("unknown output '%s'; expected one of: %s", id,
+                     paste(ob$outputs, collapse = ", ")), call. = FALSE)
+      outputs[[id]] <- substring(pair, eq + 1L)
+      next
+    }
+    rest <- c(rest, a)
+    i <- i + 1L
+  }
+  args <- argparser::parse_args(p, argv = rest)
+  args$outputs <- outputs
+  args
+}
+
+#' Print the full command line
+#'
+#' Prints the command line on a single `Full command: ...` line. For an
+#' entrypoint script, the default captures the `Rscript` invocation,
+#' including the script path.
+#'
+#' @param command Character vector of command-line tokens.
+#'
+#' @return `command`, invisibly.
+#'
+#' @examples
+#' print_cmdline(c("Rscript", "run.R", "--name", "osca"))
+#'
+#' @export
+print_cmdline <- function(command = commandArgs(trailingOnly = FALSE)) {
+  cat(sprintf("Full command: %s\n", paste(command, collapse = " ")))
+  invisible(command)
+}
+
+#' Print named values (e.g. parsed arguments) to stdout
 #'
 #' Prints a named list (or vector) as a framed block, one `name: value` line
 #' per element. Elements that are themselves named lists are printed one line
-#' per entry with the element's name as a tag, e.g. `[output] key: path`.
-#' Works for parsed command-line arguments, but also for parameters,
-#' settings, timings or any other named values.
+#' per entry with the element's name as a tag, e.g. `[outputs] key: path`.
+#' Intended for the result of [parse_args_outputs()], but works for any named
+#' values such as parameters, settings or timings.
 #'
 #' Vectors are printed comma-separated and `NULL` as `NULL`.
 #'
 #' @param x A named list or named vector.
 #' @param title Optional title printed as `LOG: <title>`.
-#' @param command Optional command line, printed first as
-#'   `Full command: ...`. For an entrypoint, pass
-#'   `commandArgs(trailingOnly = FALSE)`.
 #' @param width Width of the separator lines.
 #'
 #' @return `x`, invisibly, so it can be used in a pipe.
 #'
 #' @examples
-#' log_values(list(name = "osca", n_comp = 50L,
-#'               output = list(pca = "out/pca.tsv")),
+#' print_args(list(name = "osca", n_comp = 50L,
+#'                 outputs = list(pca = "out/pca.tsv")),
 #'            title = "command line args")
 #'
-#' log_values(c(load = 1.2, cluster = 8.4), title = "timings (s)")
+#' print_args(c(load = 1.2, cluster = 8.4), title = "timings (s)")
 #'
 #' @export
-log_values <- function(x, title = NULL, command = NULL, width = 34) {
+print_args <- function(x, title = NULL, width = 34) {
   fmt <- function(v) {
     if (is.null(v)) return("NULL")
     if (is.list(v)) v <- unlist(v)
@@ -117,8 +247,6 @@ log_values <- function(x, title = NULL, command = NULL, width = 34) {
   nms[nms == ""] <- as.character(which(nms == ""))
   rule <- strrep("-", width)
 
-  if (!is.null(command))
-    cat(sprintf("Full command: %s\n", paste(command, collapse = " ")))
   if (!is.null(title)) cat(sprintf("LOG: %s\n", title))
   cat(rule, "\n", sep = "")
 
@@ -139,4 +267,21 @@ log_values <- function(x, title = NULL, command = NULL, width = 34) {
   invisible(x)
 }
 
-
+#' Print a text message to stdout
+#'
+#' Prints a single line as `LOG: <msg>`, matching the style of
+#' [print_args()].
+#'
+#' @param msg A character vector; elements are pasted together with no
+#'   separator.
+#'
+#' @return `msg`, invisibly.
+#'
+#' @examples
+#' print_message("loading data")
+#'
+#' @export
+print_message <- function(msg) {
+  cat(sprintf("LOG: %s\n", paste(msg, collapse = "")))
+  invisible(msg)
+}

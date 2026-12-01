@@ -1,7 +1,7 @@
 Package: obkit
 Type: Package
 Title: Omnibenchmark Utility Toolkit
-Version: 0.0.5
+Version: 0.0.7
 Authors@R: c(
     person(given = "Ben", family = "Carrillo",
            email = "ben.uzh@proton.me", role = c("aut", "cre")),
@@ -13,7 +13,9 @@ Description: Lean utilities for omnibenchmark workflows. Provides structured
 License: MIT + file LICENSE
 Encoding: UTF-8
 Imports:
-    jsonlite
+    jsonlite, 
+    argparser
+Depends: R (>= 4.4.0)
 Suggests:
     ggplot2,
     testthat (>= 3.0.0)

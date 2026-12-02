@@ -10,7 +10,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
-from ._types import ParamType, V, Value, check_type, coerce
+from ._types import ParamT, ParamType, Value, check_value, param_type
 
 if TYPE_CHECKING:
     from ._parse import Args
@@ -52,12 +52,12 @@ class Param:
 
 
 def param(
-    type: type[V],
+    type: type[ParamT],
     /,
     *,
-    default: V | None | _Unset = _UNSET,
+    default: ParamT | None | _Unset = _UNSET,
     required: bool | None = None,
-    choices: Sequence[V] | None = None,
+    choices: Sequence[ParamT] | None = None,
 ) -> Param:
     """A param with a default, an optional one, or one limited to `choices`.
 
@@ -67,7 +67,7 @@ def param(
     - `choices`: the allowed values; a default must be one of them.
     """
     try:
-        t = check_type(type)
+        t = param_type(type)
     except ValueError as e:
         raise SpecError(f"param(): {e}") from None
 
@@ -85,7 +85,7 @@ def param(
     value: Value | None = None
     if has_default:
         try:
-            value = coerce(default, t)
+            value = check_value(default, t)
         except ValueError as e:
             raise SpecError(f"param(): default {e}") from None
 
@@ -94,7 +94,7 @@ def param(
         if isinstance(choices, str) or len(choices) == 0:
             raise SpecError("param(): choices must be a non-empty sequence of values")
         try:
-            allowed = tuple(coerce(c, t) for c in choices)
+            allowed = tuple(check_value(c, t) for c in choices)
         except ValueError as e:
             raise SpecError(f"param(): choice {e}") from None
         if value is not None and value not in allowed:
@@ -252,7 +252,7 @@ class Spec:
                 new.append((n, p))
                 continue
             try:
-                new.append((n, Param(type=check_type(p))))
+                new.append((n, Param(type=param_type(p))))
             except ValueError as e:
                 raise SpecError(f"params(): {n}: {e}") from None
         return replace(

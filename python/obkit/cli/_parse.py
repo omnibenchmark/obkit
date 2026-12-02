@@ -11,7 +11,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
-from ._types import CONVERTERS
+from ._types import STR_TO
 
 if TYPE_CHECKING:
     from ._spec import Spec
@@ -133,7 +133,7 @@ def _build_parser(spec: Spec) -> argparse.ArgumentParser:
         for name, prm in spec.declared_params:
             kwargs: dict[str, Any] = {
                 "dest": name,
-                "type": CONVERTERS[prm.type],
+                "type": STR_TO[prm.type],
                 "required": prm.required,
                 "default": prm.default,
                 "help": prm.type.__name__

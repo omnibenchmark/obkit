@@ -80,8 +80,19 @@ class Spec:
         self._inputs: list[Input] = []
         self._params: list[tuple[str, Param]] = []
         self._outputs: list[str] = []
+        self._input_source: str | None = None  # "schema()" or "inputs()"
 
     def _add_inputs(self, step: str, inputs: Sequence[Input]) -> Spec:
+        # inputs come from one schema or from inputs() calls, never both: a
+        # stage schema already lists every input ob passes to the module
+        if step == "schema()" and self._input_source == step:
+            raise SpecError("schema(): only one schema per module")
+        if self._input_source not in (None, step):
+            raise SpecError(
+                f"{step}: inputs already come from {self._input_source}; "
+                "declare inputs by hand or with schema(), not both"
+            )
+        self._input_source = step
         for i in inputs:
             _check_reserved(step, i.name)
         self._inputs.extend(inputs)

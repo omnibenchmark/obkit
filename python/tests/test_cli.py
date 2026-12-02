@@ -156,6 +156,24 @@ def test_schema_entry_without_flag(tmp_path):
 # --- declaration errors ----------------------------------------------------
 
 
+def test_schema_and_inputs_are_exclusive():
+    with pytest.raises(SpecError, match="not both"):
+        cli.schema(SCHEMAS / "transform.json").inputs("extra_tsv")
+    with pytest.raises(SpecError, match="not both"):
+        cli.inputs("extra_tsv").schema(SCHEMAS / "transform.json")
+    with pytest.raises(SpecError, match="only one schema"):
+        cli.schema(SCHEMAS / "transform.json").schema(SCHEMAS / "dotted.json")
+
+
+def test_inputs_by_hand_can_repeat(run):
+    args = (
+        cli.inputs("matrix_h5")
+        .inputs("labels_tsv")
+        .parse(["--matrix_h5", str(run["matrix"]), "--labels_tsv", str(run["labels"])])
+    )
+    assert (args.matrix_h5, args.labels_tsv) == (run["matrix"], run["labels"])
+
+
 @pytest.mark.parametrize(
     "name", ["outputs", "from_files", "output", "output_dir", "name", "help"]
 )

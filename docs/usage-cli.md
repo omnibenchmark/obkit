@@ -13,11 +13,11 @@ entrypoint as
 
 The module declares what it accepts, in any order, then parses:
 
-| what                    | declared with                    | notes                        |
-| ----------------------- | -------------------------------- | ---------------------------- |
-| inputs (files read)     | `schema(path)` or `inputs(...)`  | required paths               |
-| params                  | `params(...)`                    | always by hand               |
-| outputs (files written) | `outputs(...)`                   | passed as `--output ID=PATH` |
+| what                    | declared with                                   | notes                        |
+| ----------------------- | ----------------------------------------------- | ---------------------------- |
+| inputs (files read)     | `schema(path)` **or** `inputs(...)`, never both | required paths               |
+| params                  | `params(...)`                                   | always by hand               |
+| outputs (files written) | `outputs(...)`                                  | passed as `--output ID=PATH` |
 
 obkit handles the rest without any declaration: it drops `--output_dir` and
 `--name` (ob stops passing them at api 0.10), collects `--output`, and reads
@@ -120,6 +120,8 @@ declared type.
 
 When a step runs, a `SpecError` is raised for:
 
+- `schema()` together with `inputs()`, or a second `schema()` (a stage schema
+  already lists every input ob passes);
 - a reserved name (`outputs`, `from_files`, `output`, `output_dir`, `name`,
   `help`), which would clash with the result's own attributes or ob's flags;
 - a param type other than `str`, `int`, `float` or `bool`;

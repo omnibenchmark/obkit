@@ -10,7 +10,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
-from ._types import Canonical, TypeName, Value, canonical, coerce
+from ._types import ParamType, V, Value, check_type, coerce
 
 if TYPE_CHECKING:
     from ._parse import Args
@@ -45,28 +45,29 @@ _UNSET = _Unset.UNSET
 class Param:
     """One param declaration; build it with `param()`."""
 
-    type: Canonical
+    type: ParamType
     required: bool = True
     default: Value | None = None
     choices: tuple[Value, ...] | None = None
 
 
 def param(
-    type: TypeName,
+    type: type[V],
+    /,
     *,
-    default: Value | None | _Unset = _UNSET,
+    default: V | None | _Unset = _UNSET,
     required: bool | None = None,
-    choices: Sequence[Value] | None = None,
+    choices: Sequence[V] | None = None,
 ) -> Param:
     """A param with a default, an optional one, or one limited to `choices`.
 
-    - `param("integer")`: required (same as the bare string `"integer"`);
-    - `param("integer", default=15)`: 15 when the flag is absent;
-    - `param("integer", required=False)` (or `default=None`): None when absent;
+    - `param(int)`: required (same as the bare type `int`);
+    - `param(int, default=15)`: 15 when the flag is absent;
+    - `param(int, required=False)` (or `default=None`): None when absent;
     - `choices`: the allowed values; a default must be one of them.
     """
     try:
-        t = canonical(type)
+        t = check_type(type)
     except ValueError as e:
         raise SpecError(f"param(): {e}") from None
 
@@ -239,11 +240,11 @@ class Spec:
             _names=names,
         )
 
-    def params(self, **params: TypeName | Param) -> Spec:
-        """Declare the entrypoint's params: `name="integer"` (required) or
+    def params(self, **params: ParamType | Param) -> Spec:
+        """Declare the entrypoint's params: `name=int` (required) or
         `name=param(...)`."""
         if not params:
-            raise SpecError('params(): give at least one param, e.g. k="integer"')
+            raise SpecError("params(): give at least one param, e.g. k=int")
         names = self._claim("params()", list(params))
         new: list[tuple[str, Param]] = []
         for n, p in params.items():
@@ -251,7 +252,7 @@ class Spec:
                 new.append((n, p))
                 continue
             try:
-                new.append((n, Param(type=canonical(p))))
+                new.append((n, Param(type=check_type(p))))
             except ValueError as e:
                 raise SpecError(f"params(): {n}: {e}") from None
         return replace(
@@ -293,7 +294,7 @@ def inputs(*ids: str) -> Spec:
     return Spec().inputs(*ids)
 
 
-def params(**params: TypeName | Param) -> Spec:
+def params(**params: ParamType | Param) -> Spec:
     """Start a spec with the entrypoint's params."""
     return Spec().params(**params)
 

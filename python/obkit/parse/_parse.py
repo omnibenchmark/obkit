@@ -136,13 +136,13 @@ def _build_parser(spec: Spec) -> argparse.ArgumentParser:
                 "type": CONVERTERS[prm.type],
                 "required": prm.required,
                 "default": prm.default,
-                "help": prm.type
+                "help": prm.type.__name__
                 + ("" if prm.required else f" (default: {prm.default})"),
             }
             if prm.choices is not None:
                 kwargs["choices"] = prm.choices
-            if prm.type == "logical":
-                # ob writes a true logical as a bare --flag, a false one as --flag False
+            if prm.type is bool:
+                # ob writes a true bool as a bare --flag, a false one as --flag False
                 kwargs.update(nargs="?", const=True, metavar="BOOL")
             g.add_argument(f"--{name}", **kwargs)
 

@@ -1,18 +1,13 @@
 import json
-import subprocess
-import sys
 import warnings
 from pathlib import Path
-from typing import get_args
 
 import pytest
 
 from obkit import parse
 from obkit.parse import Args, MissingOutputWarning, Param, Spec, SpecError
-from obkit.parse._types import CANONICAL, CONVERTERS, Canonical
 
 SCHEMAS = Path(__file__).parent / "fixtures" / "schemas"
-REPO = Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture
@@ -48,7 +43,7 @@ def ob_argv(run, *extra):
 def module_spec():
     return (
         parse.inputs("matrix_h5", "labels_tsv")
-        .params(offset="integer", k="integer")
+        .params(offset=int, k=int)
         .outputs("result_tsv", "summary_json")
     )
 
@@ -106,16 +101,16 @@ def test_steps_in_any_order_give_the_same_result(run):
     a = module_spec().parse(argv)
     b = (
         parse.outputs("result_tsv", "summary_json")
-        .params(k="integer")
+        .params(k=int)
         .inputs("matrix_h5", "labels_tsv")
-        .params(offset="integer")
+        .params(offset=int)
         .parse(argv)
     )
     assert a.as_dict() == {k: b.as_dict()[k] for k in a.as_dict()}
 
 
 def test_spec_is_immutable():
-    s = parse.params(k="integer")
+    s = parse.params(k=int)
     s2 = s.outputs("result_tsv")
     assert s.declared_outputs == ()
     assert s2.declared_outputs == ("result_tsv",)
@@ -128,7 +123,7 @@ def test_schema_inputs(run):
     out = run["out"]
     args = (
         parse.schema(SCHEMAS / "transform.json")
-        .params(k="integer")
+        .params(k=int)
         .outputs("result_tsv")
         .parse(
             [
@@ -216,14 +211,14 @@ def test_reserved_names(name):
     with pytest.raises(SpecError, match="reserved"):
         parse.inputs(name)
     with pytest.raises(SpecError, match="reserved"):
-        parse.params(**{name: "integer"})
+        parse.params(**{name: int})
 
 
 def test_duplicate_names():
     with pytest.raises(SpecError, match="more than once"):
-        parse.inputs("a").params(a="integer")
+        parse.inputs("a").params(a=int)
     with pytest.raises(SpecError, match="more than once"):
-        parse.params(a="integer").params(a="numeric")
+        parse.params(a=int).params(a=float)
     with pytest.raises(SpecError, match="more than once"):
         parse.outputs("x").outputs("x")
     with pytest.raises(SpecError, match="more than once"):
@@ -242,47 +237,46 @@ def test_bad_names_and_empty_steps():
         parse.params()
 
 
-def test_unknown_type_name():
-    with pytest.raises(SpecError, match="unknown type 'interger'"):
-        parse.params(k="interger")  # type: ignore[arg-type]
-    with pytest.raises(SpecError, match="unknown type"):
-        parse.param("path")  # type: ignore[arg-type]
+def test_unknown_type():
+    with pytest.raises(SpecError, match="'integer' is not a param type"):
+        parse.params(k="integer")  # type: ignore[arg-type]
+    with pytest.raises(SpecError, match="is not a param type"):
+        parse.param(Path)  # type: ignore[type-var]
 
 
 # --- types -----------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
-    ("type_name", "raw", "value"),
+    ("type_", "raw", "value"),
     [
-        ("character", "a b", "a b"),
-        ("string", "x", "x"),
-        ("integer", "-4", -4),
-        ("numeric", "-0.5", -0.5),
-        ("number", "2", 2.0),
-        ("double", "1e-3", 0.001),
-        ("logical", "False", False),
-        ("boolean", "true", True),
+        (str, "a b", "a b"),
+        (int, "-4", -4),
+        (float, "-0.5", -0.5),
+        (float, "2", 2.0),
+        (float, "1e-3", 0.001),
+        (bool, "False", False),
+        (bool, "true", True),
     ],
 )
-def test_type_names_and_aliases(type_name, raw, value):
-    args = parse.params(v=type_name).parse(["--v", raw])
+def test_types(type_, raw, value):
+    args = parse.params(v=type_).parse(["--v", raw])
     assert args.v == value
     assert type(args.v) is type(value)
 
 
 @pytest.mark.parametrize(
-    ("type_name", "raw", "message"),
+    ("type_", "raw", "message"),
     [
-        ("integer", "2.5", "invalid integer value: '2.5'"),
-        ("integer", "abc", "invalid integer value"),
-        ("numeric", "abc", "invalid numeric value"),
-        ("logical", "maybe", "expected a logical"),
+        (int, "2.5", "invalid int value: '2.5'"),
+        (int, "abc", "invalid int value"),
+        (float, "abc", "invalid float value"),
+        (bool, "maybe", "expected a bool"),
     ],
 )
-def test_bad_values(capsys, type_name, raw, message):
+def test_bad_values(capsys, type_, raw, message):
     with pytest.raises(SystemExit) as e:
-        parse.params(v=type_name).parse(["--v", raw])
+        parse.params(v=type_).parse(["--v", raw])
     assert e.value.code == 2
     assert message in capsys.readouterr().err
 
@@ -291,51 +285,14 @@ def test_bad_values(capsys, type_name, raw, message):
     ("argv", "expected"),
     [(["--scale"], True), (["--scale", "False"], False), (["--scale=true"], True)],
 )
-def test_logical_forms(argv, expected):
-    assert parse.params(scale="logical").parse(argv).scale is expected
+def test_bool_forms(argv, expected):
+    assert parse.params(scale=bool).parse(argv).scale is expected
 
 
-def test_logical_bare_then_next_flag():
-    args = parse.params(scale="logical", k="integer").parse(["--scale", "--k", "1"])
+def test_bool_bare_then_next_flag():
+    args = parse.params(scale=bool, k=int).parse(["--scale", "--k", "1"])
     assert args.scale is True
     assert args.k == 1
-
-
-def test_every_type_has_a_converter():
-    """A type added to spec/types.json needs a converter in _types.py."""
-    assert set(CONVERTERS) == set(get_args(Canonical))
-
-
-def test_generated_types_are_current():
-    """python/obkit/parse/_types_gen.py matches spec/types.json (repo checkout only)."""
-    script = REPO / "spec" / "generate.py"
-    if not script.is_file():
-        pytest.skip("spec/generate.py not found: not running from a repo checkout")
-    result = subprocess.run(
-        [sys.executable, str(script), "--check"],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0, result.stderr
-
-
-def test_types_match_the_shared_table():
-    """spec/types.json is the reference for both packages. It sits outside the
-    Python package, so this runs only in a repo checkout (CI), not from an sdist."""
-    path = REPO / "spec" / "types.json"
-    if not path.is_file():
-        pytest.skip("spec/types.json not found: not running from a repo checkout")
-    shared = json.loads(path.read_text())["types"]
-    expected = {name: name for name in shared}
-    for name, entry in shared.items():
-        expected.update({alias: name for alias in entry["aliases"]})
-    assert expected == CANONICAL
-    samples = {"character": "x", "integer": "1", "numeric": "1", "logical": "true"}
-    converted = {name: CONVERTERS[name](raw) for name, raw in samples.items()}
-    assert {n: type(v).__name__ for n, v in converted.items()} == {
-        n: e["python"] for n, e in shared.items()
-    }
 
 
 # --- params: required, default, optional, choices --------------------------
@@ -343,11 +300,11 @@ def test_types_match_the_shared_table():
 
 def test_param_forms():
     s = parse.params(
-        k="integer",
-        n_iter=parse.param("integer", default=15),
-        seed=parse.param("integer", required=False),
-        alpha=parse.param("numeric", default=None),
-        method=parse.param("character", default="fast", choices=["fast", "exact"]),
+        k=int,
+        n_iter=parse.param(int, default=15),
+        seed=parse.param(int, required=False),
+        alpha=parse.param(float, default=None),
+        method=parse.param(str, default="fast", choices=["fast", "exact"]),
     )
     args = s.parse(["--k", "3"])
     assert args.as_dict() == {
@@ -365,20 +322,20 @@ def test_param_forms():
 
 def test_missing_required_param(capsys):
     with pytest.raises(SystemExit):
-        parse.params(k="integer", n_iter="integer").parse(["--n_iter", "1"])
+        parse.params(k=int, n_iter=int).parse(["--n_iter", "1"])
     assert "required: --k" in capsys.readouterr().err
 
 
 def test_value_outside_choices(capsys):
-    s = parse.params(method=parse.param("character", choices=["fast"]))
+    s = parse.params(method=parse.param(str, choices=["fast"]))
     with pytest.raises(SystemExit):
         s.parse(["--method", "exact"])
     assert "invalid choice: 'exact'" in capsys.readouterr().err
 
 
-def test_numeric_default_and_choices_are_floats():
-    p = parse.param("numeric", default=1, choices=[1, 2.5])
-    assert p == Param(type="numeric", required=False, default=1.0, choices=(1.0, 2.5))
+def test_float_default_and_choices_are_floats():
+    p = parse.param(float, default=1, choices=[1, 2.5])
+    assert p == Param(type=float, required=False, default=1.0, choices=(1.0, 2.5))
     assert parse.params(r=p).parse(["--r", "2.5"]).r == 2.5
 
 
@@ -387,17 +344,17 @@ def test_numeric_default_and_choices_are_floats():
     [
         ({"default": 1, "required": True}, "cannot have a default"),
         ({"default": None, "required": True}, "default=None makes a param optional"),
-        ({"default": "x"}, "is not a integer value"),
-        ({"default": True}, "is not a integer value"),
+        ({"default": "x"}, "is not a int value"),
+        ({"default": True}, "is not a int value"),
         ({"choices": []}, "non-empty"),
         ({"choices": "abc"}, "non-empty"),
-        ({"choices": [1, "a"]}, "choice 'a' is not a integer value"),
+        ({"choices": [1, "a"]}, "choice 'a' is not a int value"),
         ({"default": 3, "choices": [1, 2]}, "not one of the choices"),
     ],
 )
 def test_bad_param(kwargs, message):
     with pytest.raises(SpecError, match=message):
-        parse.param("integer", **kwargs)
+        parse.param(int, **kwargs)
 
 
 # --- ob's flags ------------------------------------------------------------
@@ -471,13 +428,13 @@ def test_no_prefix_matching(capsys, run):
 
 def test_split_list_hint(capsys):
     with pytest.raises(SystemExit):
-        parse.params(ks="character").parse(["--ks", "[1,", "2]"])
+        parse.params(ks=str).parse(["--ks", "[1,", "2]"])
     assert "list value the shell split" in capsys.readouterr().err
 
 
 def test_split_string_hint(capsys):
     with pytest.raises(SystemExit):
-        parse.params(label="character").parse(["--label", "two", "words"])
+        parse.params(label=str).parse(["--label", "two", "words"])
     assert "arrives as several words" in capsys.readouterr().err
 
 
@@ -532,7 +489,7 @@ def test_module_functions_start_a_spec():
     for spec in (
         parse.schema(SCHEMAS / "transform.json"),
         parse.inputs("a"),
-        parse.params(a="integer"),
+        parse.params(a=int),
         parse.outputs("a"),
     ):
         assert isinstance(spec, Spec)

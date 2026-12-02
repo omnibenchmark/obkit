@@ -39,7 +39,7 @@ from obkit import parse
 
 args = (
     parse.schema("src/common/schema/transform.json")
-    .params(k="integer", method="character")
+    .params(k=int, method=str)
     .outputs("result_tsv", "summary_json")
     .parse()
 )
@@ -55,7 +55,7 @@ args.from_files                 # None: not a gather
 ```python
 args = (
     parse.inputs("matrix_h5", "labels_tsv")
-    .params(offset="integer", k="integer")
+    .params(offset=int, k=int)
     .outputs("result_tsv", "summary_json")
     .parse()
 )
@@ -70,7 +70,7 @@ parsed until `.parse()`:
 ```python
 args = (
     parse.outputs("result_tsv", "summary_json")
-    .params(k="integer")
+    .params(k=int)
     .schema("src/common/schema/transform.json")
     .parse()
 )
@@ -85,28 +85,23 @@ args.from_files                 # pathlib.Path to the gather manifest
 
 ### Params
 
-Types use R's names, with aliases, in both languages
-([spec/types.json](../spec/types.json)):
-
-| type          | aliases                | Python value |
-| ------------- | ---------------------- | ------------ |
-| `"character"` | `"string"`             | `str`        |
-| `"integer"`   |                        | `int`        |
-| `"numeric"`   | `"number"`, `"double"` | `float`      |
-| `"logical"`   | `"boolean"`            | `bool`       |
-
-A logical param accepts both forms ob writes: a bare `--scale` (True) and
-`--scale False`. A bare type string declares a required param; `param()`
-covers the rest:
+A param's type is one of Python's `str`, `int`, `float` or `bool`. A `bool`
+param accepts both forms ob writes: a bare `--scale` (True) and
+`--scale False`. A bare type declares a required param; `param()` covers the
+rest:
 
 ```python
 parse.params(
-    k="integer",                                              # required
-    n_iter=parse.param("integer", default=15),                # 15 when absent
-    seed=parse.param("integer", required=False),              # None when absent
-    method=parse.param("character", default="fast", choices=["fast", "exact"]),
+    k=int,                                                    # required
+    n_iter=parse.param(int, default=15),                      # 15 when absent
+    seed=parse.param(int, required=False),                    # None when absent
+    method=parse.param(str, default="fast", choices=["fast", "exact"]),
 )
 ```
+
+mypy checks that a default and the choices fit the declared type; obkit
+checks again when `param()` runs (so `param(bool, default=1)`, which mypy
+accepts because `bool` is an `int`, still fails).
 
 ### The result
 
@@ -131,8 +126,8 @@ When a step runs, a `SpecError` is raised for:
 - a name declared twice, or one that is not a plain identifier;
 - a reserved name (`outputs`, `from_files`, `output`, `output_dir`, `name`,
   `help`);
-- an unknown type name (also a type error for mypy, since the names are a
-  `Literal`);
+- a param type other than `str`, `int`, `float` or `bool` (also a type
+  error for mypy);
 - a bad `param()`: a default of the wrong type or outside `choices`, or a
   required param with a default.
 

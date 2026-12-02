@@ -2,7 +2,6 @@
 
 from ._parse import Args, MissingOutputWarning
 from ._spec import Param, Spec, SpecError, inputs, outputs, param, params, schema
-from ._types import TypeName
 
 __all__ = [
     "Args",
@@ -10,7 +9,6 @@ __all__ = [
     "Param",
     "Spec",
     "SpecError",
-    "TypeName",
     "inputs",
     "outputs",
     "param",

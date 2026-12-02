@@ -60,9 +60,6 @@ jobs:
         run: |
           pixi global install rattler-build==${{ env.RATTLER_BUILD_VERSION }}
 
-      - name: Check generated files
-        run: python3 spec/generate.py --check
-
       - name: Build conda package
         shell: bash
         run: |

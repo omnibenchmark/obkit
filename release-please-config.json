@@ -1,0 +1,15 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "release-type": "simple",
+  "include-component-in-tag": false,
+  "bump-minor-pre-major": true,
+  "last-release-sha": "b0cdfdad5f6657fe4dd1a6c47636400abf60ded2",
+  "packages": {
+    ".": {
+      "extra-files": [
+        { "type": "toml", "path": "python/pyproject.toml", "jsonpath": "$.project.version" },
+        { "type": "generic", "path": "r/obkit/DESCRIPTION" }
+      ]
+    }
+  }
+}

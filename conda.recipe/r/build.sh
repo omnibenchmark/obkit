@@ -11,4 +11,5 @@ mv DESCRIPTION DESCRIPTION.bak
 sed "s/^Version:.*/Version: ${R_VERSION}/" DESCRIPTION.bak >DESCRIPTION
 rm DESCRIPTION.bak
 
-R CMD INSTALL --build .
+"$PREFIX/bin/R" CMD INSTALL --build . --library="$PREFIX/lib/R/library"
+#R CMD INSTALL --build .

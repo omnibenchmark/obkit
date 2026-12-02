@@ -21,9 +21,11 @@ requirements:
   host:
     - r-base >=4.0
     - r-jsonlite
+    - r-argparser
   run:
     - r-base >=4.0
     - r-jsonlite
+    - r-argparser
 
 tests:
   - script:

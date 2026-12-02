@@ -54,19 +54,4 @@ def param_type(t: object) -> ParamType:
     raise ValueError(f"{t!r} is not a param type; use str, int, float or bool")
 
 
-def check_value(value: object, t: ParamType) -> Value:
-    """`value`, a `default=` or one of the `choices=` of `param()`, as a value
-    of the param type `t`: an int is accepted for float (and stored as a
-    float); ValueError when it does not fit."""
-    # bool first: True is also an int
-    if isinstance(value, bool):
-        if t is bool:
-            return value
-    elif t is float and isinstance(value, int | float):
-        return float(value)
-    elif (t is int and isinstance(value, int)) or (t is str and isinstance(value, str)):
-        return value
-    raise ValueError(f"{value!r} is not a {t.__name__} value")
-
-
-__all__ = ["STR_TO", "ParamT", "ParamType", "Value", "check_value", "param_type"]
+__all__ = ["STR_TO", "ParamT", "ParamType", "Value", "param_type"]

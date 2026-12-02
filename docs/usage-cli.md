@@ -13,11 +13,11 @@ entrypoint as
 
 The module declares what it accepts, in any order, then parses:
 
-| what                    | declared with                                   | notes                        |
-| ----------------------- | ----------------------------------------------- | ---------------------------- |
-| inputs (files read)     | `schema(path)` **or** `inputs(...)`, never both | required paths               |
-| params                  | `params(...)`                                   | always by hand               |
-| outputs (files written) | `outputs(...)`                                  | passed as `--output ID=PATH` |
+| what                    | declared with                    | notes                        |
+| ----------------------- | -------------------------------- | ---------------------------- |
+| inputs (files read)     | `schema(path)` or `inputs(...)`  | required paths               |
+| params                  | `params(...)`                    | always by hand               |
+| outputs (files written) | `outputs(...)`                   | passed as `--output ID=PATH` |
 
 obkit handles the rest without any declaration: it drops `--output_dir` and
 `--name` (ob stops passing them at api 0.10), collects `--output`, and reads
@@ -64,8 +64,8 @@ args = (
 ### Any order
 
 `schema()`, `inputs()`, `params()` and `outputs()` each start a chain and are
-also methods on it; every step returns a new, immutable `Spec`, and nothing is
-parsed until `.parse()`:
+also methods on it; each step adds to the same `Spec` and returns it, and
+nothing is parsed until `.parse()`:
 
 ```python
 args = (
@@ -92,58 +92,48 @@ rest:
 
 ```python
 cli.params(
-    k=int,                                                    # required
+    k=int,                                                  # required
     n_iter=cli.param(int, default=15),                      # 15 when absent
-    seed=cli.param(int, required=False),                    # None when absent
-    method=cli.param(str, default="fast", choices=["fast", "exact"]),
+    seed=cli.param(int, default=None),                      # None when absent
+    method=cli.param(str, choices=["fast", "exact"]),       # required, one of these
 )
 ```
 
 A type checker (ty, mypy) checks that a default and the choices fit the
-declared type; obkit checks again when `param()` runs (so
-`param(bool, default=1)`, which a type checker accepts because `bool` is an
-`int`, still fails).
+declared type.
 
 ### The result
 
-`.parse(argv=None)` reads `sys.argv[1:]` by default and returns a read-only
-`Args`:
+`.parse(argv=None)` reads `sys.argv[1:]` by default and returns an
+`argparse.Namespace`:
 
 | attribute     | type                                     |
 | ------------- | ---------------------------------------- |
 | one per input | `pathlib.Path`                           |
 | one per param | `str`, `int`, `float`, `bool`, or `None` |
-| `outputs`     | `Mapping[str, Path]`                     |
+| `outputs`     | `dict[str, Path]`                        |
 | `from_files`  | `Path \| None`                           |
 
-`iter(args)` gives the input and param names; `args.as_dict()` gives
-everything as a dict.
+`vars(args)` gives everything as a dict.
 
 ### Checks
 
 When a step runs, a `SpecError` is raised for:
 
-- `schema()` together with `inputs()`, or a second `schema()`;
-- a name declared twice, or one that is not a plain identifier;
 - a reserved name (`outputs`, `from_files`, `output`, `output_dir`, `name`,
-  `help`);
-- a param type other than `str`, `int`, `float` or `bool` (also a type
-  error for a type checker);
-- a bad `param()`: a default of the wrong type or outside `choices`, or a
-  required param with a default.
+  `help`), which would clash with the result's own attributes or ob's flags;
+- a param type other than `str`, `int`, `float` or `bool`;
+- a schema entry without a `--flag`.
 
-When parsing, the module exits with status 2 and a usage line for:
+When parsing, the module exits with status 2 and a usage line (argparse) for:
 
 - a missing input or required param, or an undeclared flag;
 - a value of the wrong type or outside `choices`;
-- an `--output` id the module did not declare, or given twice;
-- an input that does not exist, a `--from-files` that is not a file, or an
-  output whose directory does not exist (all reported together);
-- a list or string value the shell split into words (with a hint: ob passes
-  values unquoted).
+- an `--output` id the module did not declare;
+- inputs that do not exist (all reported together).
 
-A declared output that ob did not pass raises a `MissingOutputWarning` and is
-left out of `args.outputs`.
+A declared output that ob did not pass gives a warning and is left out of
+`args.outputs`.
 
 ### Stage schema files
 

@@ -1,7 +1,0 @@
-{
-  "stage": "other",
-  "version": "0.1.0",
-  "args": [
-    { "flag": "--table_tsv", "type": "path", "help": "Input table" }
-  ]
-}

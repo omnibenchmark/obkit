@@ -72,7 +72,3 @@ docs/
   usage-logger.md
   usage-prof.md
 ```
-
-## Status
-
-v0.1, pre-release. Wire format is stable; API may still shift.

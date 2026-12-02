@@ -11,6 +11,7 @@ dependencies.
 | module   | purpose |
 |----------|---------|
 | `logger` | Structured JSONL lifecycle event logging — drop phase-boundary anchors into a log file so downstream tooling can attribute profiler samples to named phases of a rule. [Wire format spec.](docs/spec-logger.md) |
+| `cli`    | Parse the command line omnibenchmark gives a module: inputs (from a stage schema or by hand), typed params and `--output ID=PATH` outputs, in one chain. [Usage.](docs/usage-cli.md) |
 | `prof`   | Parse and align profiler output (denet, Snakemake bench files) with logger events for per-phase resource attribution. *(in progress)* |
 
 ## Language implementations
@@ -51,6 +52,7 @@ devtools::install("r/obkit")
 
 ## Documentation
 
+- [CLI usage](docs/usage-cli.md)
 - [Logger usage](docs/usage-logger.md)
 - [Prof usage](docs/usage-prof.md)
 - [Logger wire format spec](docs/spec-logger.md)

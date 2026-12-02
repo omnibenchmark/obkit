@@ -1,0 +1,7 @@
+{
+  "stage": "transform",
+  "version": "0.1.0",
+  "args": [
+    { "flag": "--matrix_h5", "type": "path", "help": "Input matrix (HDF5)" }
+  ]
+}

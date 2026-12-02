@@ -26,7 +26,7 @@ jobs:
       matrix:
         recipe: [python, r]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.ref }}
           fetch-depth: 0
@@ -51,7 +51,7 @@ jobs:
           echo "Building version: $VERSION"
 
       - name: Set up Pixi
-        uses: prefix-dev/setup-pixi@v0.5.0
+        uses: prefix-dev/setup-pixi@v0.11.3
         with:
           pixi-version: latest
           run-install: false
@@ -67,7 +67,7 @@ jobs:
             --recipe conda.recipe/${{ matrix.recipe }}/recipe.yaml \
             --output-dir "${RUNNER_TEMP}/rattler-output"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: package-${{ matrix.recipe }}
           path: ${{ runner.temp }}/rattler-output/
@@ -84,7 +84,7 @@ jobs:
 
     steps:
       - name: Set up Pixi
-        uses: prefix-dev/setup-pixi@v0.5.0
+        uses: prefix-dev/setup-pixi@v0.11.3
         with:
           pixi-version: latest
           run-install: false
@@ -93,7 +93,7 @@ jobs:
         run: |
           pixi global install rattler-build==${{ env.RATTLER_BUILD_VERSION }}
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts/
 

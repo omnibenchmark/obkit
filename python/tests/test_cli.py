@@ -1,0 +1,346 @@
+import json
+import warnings
+from argparse import Namespace
+from pathlib import Path
+
+import pytest
+
+from obkit import cli
+from obkit.cli import Spec, SpecError
+
+SCHEMAS = Path(__file__).parent / "fixtures" / "schemas"
+
+
+@pytest.fixture
+def run(tmp_path):
+    """A module run as ob sets it up: input files that exist, an output directory."""
+    inputs = tmp_path / "inputs"
+    inputs.mkdir()
+    matrix = inputs / "matrix.h5"
+    matrix.write_text("")
+    labels = inputs / "labels.tsv"
+    labels.write_text("")
+    out = tmp_path / "out"
+    out.mkdir()
+    return {"tmp": tmp_path, "out": out, "matrix": matrix, "labels": labels}
+
+
+def ob_argv(run, *extra):
+    """The command line ob passes to the module declared by `module_spec()`."""
+    out = run["out"]
+    return [
+        "--output_dir", str(out),
+        "--name", "method_a",
+        "--output", f"result_tsv={out}/result.tsv",
+        "--output", f"summary_json={out}/summary.json",
+        "--matrix_h5", str(run["matrix"]),
+        "--labels_tsv", str(run["labels"]),
+        "--offset", "-2",
+        "--k", "20",
+        *extra,
+    ]  # fmt: skip
+
+
+def module_spec():
+    return (
+        cli.inputs("matrix_h5", "labels_tsv")
+        .params(offset=int, k=int)
+        .outputs("result_tsv", "summary_json")
+    )
+
+
+# --- the result ------------------------------------------------------------
+
+
+def test_parse(run):
+    args = module_spec().parse(ob_argv(run))
+    assert isinstance(args, Namespace)
+    assert vars(args) == {
+        "matrix_h5": run["matrix"],
+        "labels_tsv": run["labels"],
+        "offset": -2,
+        "k": 20,
+        "from_files": None,
+        "outputs": {
+            "result_tsv": run["out"] / "result.tsv",
+            "summary_json": run["out"] / "summary.json",
+        },
+    }
+
+
+def test_steps_in_any_order_give_the_same_result(run):
+    argv = ob_argv(run)
+    b = (
+        cli.outputs("result_tsv", "summary_json")
+        .params(k=int)
+        .inputs("matrix_h5", "labels_tsv")
+        .params(offset=int)
+        .parse(argv)
+    )
+    assert vars(b) == vars(module_spec().parse(argv))
+
+
+def test_module_functions_start_a_spec():
+    for spec in (
+        cli.schema(SCHEMAS / "transform.json"),
+        cli.inputs("a"),
+        cli.params(a=int),
+        cli.outputs("a"),
+    ):
+        assert isinstance(spec, Spec)
+
+
+# --- schema ----------------------------------------------------------------
+
+
+def test_schema_inputs(run):
+    out = run["out"]
+    args = (
+        cli.schema(SCHEMAS / "transform.json")
+        .params(k=int)
+        .outputs("result_tsv")
+        .parse(
+            [
+                "--matrix_h5", str(run["matrix"]),
+                "--k", "30",
+                "--output", f"result_tsv={out}/result.tsv",
+            ]
+        )
+    )  # fmt: skip
+    assert args.matrix_h5 == run["matrix"]
+    assert args.k == 30
+
+
+def test_schema_dest_and_flag_names(run):
+    args = cli.schema(SCHEMAS / "dotted.json").parse(
+        ["--scores.tsv", str(run["matrix"]), "--labels.tsv", str(run["labels"])]
+    )
+    assert args.scores == run["matrix"]  # from "dest"
+    assert args.labels_tsv == run["labels"]  # from the flag
+
+
+def test_schema_skips_ob_entries_and_ignores_type(run, tmp_path):
+    # --output_dir and --name are ob's own, so the schema adds no inputs
+    args = cli.schema(SCHEMAS / "reserved.json").parse(
+        ["--name", "m", "--output_dir", "o"]
+    )
+    assert vars(args) == {"from_files": None, "outputs": {}}
+    # --from-files is always read, so not an input
+    manifest = run["tmp"] / "lineage.json"
+    manifest.write_text("{}")
+    args = cli.schema(SCHEMAS / "gather.json").parse(
+        ["--from-files", str(manifest), "--labels_tsv", str(run["labels"])]
+    )
+    assert args.from_files == manifest
+
+    p = tmp_path / "typed.json"
+    p.write_text(json.dumps({"args": [{"flag": "--n", "type": "integer"}]}))
+    assert cli.schema(p).parse(["--n", str(run["matrix"])]).n == run["matrix"]
+
+
+def test_schema_help_reaches_help(capsys):
+    with pytest.raises(SystemExit):
+        cli.schema(SCHEMAS / "transform.json").parse(["--help"])
+    out = capsys.readouterr().out
+    assert "Input matrix (HDF5)" in out
+    assert "--output_dir" not in out
+
+
+def test_schema_entry_without_flag(tmp_path):
+    p = tmp_path / "s.json"
+    p.write_text('{"args": [{"type": "path"}]}')
+    with pytest.raises(SpecError, match='needs a "flag"'):
+        cli.schema(p)
+
+
+# --- declaration errors ----------------------------------------------------
+
+
+def test_schema_and_inputs_are_exclusive():
+    with pytest.raises(SpecError, match="not both"):
+        cli.schema(SCHEMAS / "transform.json").inputs("extra_tsv")
+    with pytest.raises(SpecError, match="not both"):
+        cli.inputs("extra_tsv").schema(SCHEMAS / "transform.json")
+    with pytest.raises(SpecError, match="only one schema"):
+        cli.schema(SCHEMAS / "transform.json").schema(SCHEMAS / "dotted.json")
+
+
+def test_inputs_by_hand_can_repeat(run):
+    args = (
+        cli.inputs("matrix_h5")
+        .inputs("labels_tsv")
+        .parse(["--matrix_h5", str(run["matrix"]), "--labels_tsv", str(run["labels"])])
+    )
+    assert (args.matrix_h5, args.labels_tsv) == (run["matrix"], run["labels"])
+
+
+@pytest.mark.parametrize(
+    "name", ["outputs", "from_files", "output", "output_dir", "name", "help"]
+)
+def test_reserved_names(name):
+    with pytest.raises(SpecError, match="reserved"):
+        cli.inputs(name)
+    with pytest.raises(SpecError, match="reserved"):
+        cli.params(**{name: int})
+
+
+def test_unknown_type():
+    with pytest.raises(SpecError, match="'integer' is not a param type"):
+        cli.params(k="integer")  # type: ignore[arg-type]
+    with pytest.raises(SpecError, match="is not a param type"):
+        cli.param(Path)  # type: ignore[type-var]
+
+
+# --- types -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("type_", "raw", "value"),
+    [
+        (str, "a b", "a b"),
+        (int, "-4", -4),
+        (float, "-0.5", -0.5),
+        (float, "2", 2.0),
+        (bool, "False", False),
+        (bool, "true", True),
+    ],
+)
+def test_types(type_, raw, value):
+    args = cli.params(v=type_).parse(["--v", raw])
+    assert args.v == value
+    assert type(args.v) is type(value)
+
+
+@pytest.mark.parametrize(
+    ("type_", "raw", "message"),
+    [
+        (int, "2.5", "invalid int value: '2.5'"),
+        (float, "abc", "invalid float value"),
+        (bool, "maybe", "expected a bool"),
+    ],
+)
+def test_bad_values(capsys, type_, raw, message):
+    with pytest.raises(SystemExit) as e:
+        cli.params(v=type_).parse(["--v", raw])
+    assert e.value.code == 2
+    assert message in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("argv", "expected"),
+    [(["--scale"], True), (["--scale", "False"], False), (["--scale=true"], True)],
+)
+def test_bool_forms(argv, expected):
+    assert cli.params(scale=bool).parse(argv).scale is expected
+
+
+def test_bool_bare_then_next_flag():
+    args = cli.params(scale=bool, k=int).parse(["--scale", "--k", "1"])
+    assert args.scale is True
+    assert args.k == 1
+
+
+# --- params: required, default, optional, choices --------------------------
+
+
+def test_param_forms():
+    s = cli.params(
+        k=int,
+        n_iter=cli.param(int, default=15),
+        seed=cli.param(int, default=None),
+        method=cli.param(str, default="fast", choices=["fast", "exact"]),
+    )
+    args = s.parse(["--k", "3"])
+    assert (args.k, args.n_iter, args.seed, args.method) == (3, 15, None, "fast")
+    args = s.parse(["--k", "3", "--n_iter", "30", "--seed", "1", "--method", "exact"])
+    assert (args.n_iter, args.seed, args.method) == (30, 1, "exact")
+
+
+def test_missing_required_param(capsys):
+    with pytest.raises(SystemExit):
+        cli.params(k=int, n_iter=int).parse(["--n_iter", "1"])
+    assert "required: --k" in capsys.readouterr().err
+
+
+def test_value_outside_choices(capsys):
+    s = cli.params(method=cli.param(str, choices=["fast"]))
+    with pytest.raises(SystemExit):
+        s.parse(["--method", "exact"])
+    assert "invalid choice: 'exact'" in capsys.readouterr().err
+
+
+# --- ob's flags ------------------------------------------------------------
+
+
+def test_from_files(run):
+    manifest = run["tmp"] / "lineage.json"
+    manifest.write_text("{}")
+    args = module_spec().parse(ob_argv(run, "--from-files", str(manifest)))
+    assert args.from_files == manifest
+
+
+def test_unknown_output(capsys, run):
+    with pytest.raises(SystemExit):
+        module_spec().parse(ob_argv(run, "--output", f"extra={run['out']}/x"))
+    assert "does not declare: extra" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("bad", ["result_tsv", "=/p", "result_tsv="])
+def test_malformed_output(capsys, run, bad):
+    with pytest.raises(SystemExit):
+        module_spec().parse(ob_argv(run, "--output", bad))
+    assert "expected ID=PATH" in capsys.readouterr().err
+
+
+def test_missing_output_warns(run):
+    spec = module_spec().outputs("log_txt")
+    with pytest.warns(UserWarning, match="not passed by --output: log_txt"):
+        args = spec.parse(ob_argv(run))
+    assert "log_txt" not in args.outputs
+
+
+def test_no_warning_when_all_outputs_passed(run):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        module_spec().parse(ob_argv(run))
+
+
+def test_missing_input(capsys, run):
+    argv = ob_argv(run)
+    i = argv.index("--matrix_h5")
+    del argv[i : i + 2]
+    with pytest.raises(SystemExit):
+        module_spec().parse(argv)
+    assert "required: --matrix_h5" in capsys.readouterr().err
+
+
+def test_unknown_flag(capsys, run):
+    with pytest.raises(SystemExit):
+        module_spec().parse(ob_argv(run, "--n_iter", "15"))
+    assert "unrecognized arguments: --n_iter 15" in capsys.readouterr().err
+
+
+def test_no_prefix_matching(capsys, run):
+    with pytest.raises(SystemExit):
+        module_spec().parse(ob_argv(run, "--off", "3"))
+    assert "unrecognized arguments: --off" in capsys.readouterr().err
+
+
+# --- inputs must exist -----------------------------------------------------
+
+
+def test_inputs_must_exist(capsys, run):
+    argv = ob_argv(run)
+    argv[argv.index("--matrix_h5") + 1] = str(run["tmp"] / "a")
+    argv[argv.index("--labels_tsv") + 1] = str(run["tmp"] / "b")
+    with pytest.raises(SystemExit):
+        module_spec().parse(argv)
+    err = capsys.readouterr().err
+    assert "do not exist" in err
+    assert "--matrix_h5" in err and "--labels_tsv" in err
+
+
+def test_input_may_be_a_directory(run):
+    argv = ob_argv(run)
+    argv[argv.index("--matrix_h5") + 1] = str(run["tmp"])
+    assert module_spec().parse(argv).matrix_h5 == run["tmp"]

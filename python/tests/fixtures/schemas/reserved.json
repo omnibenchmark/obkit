@@ -1,0 +1,8 @@
+{
+  "stage": "base",
+  "version": "0.1.0",
+  "args": [
+    { "flag": "--output_dir", "type": "path", "help": "Output directory" },
+    { "flag": "--name", "type": "string", "help": "Module id" }
+  ]
+}

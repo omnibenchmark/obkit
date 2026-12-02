@@ -99,9 +99,10 @@ cli.params(
 )
 ```
 
-mypy checks that a default and the choices fit the declared type; obkit
-checks again when `param()` runs (so `param(bool, default=1)`, which mypy
-accepts because `bool` is an `int`, still fails).
+A type checker (ty, mypy) checks that a default and the choices fit the
+declared type; obkit checks again when `param()` runs (so
+`param(bool, default=1)`, which a type checker accepts because `bool` is an
+`int`, still fails).
 
 ### The result
 
@@ -127,7 +128,7 @@ When a step runs, a `SpecError` is raised for:
 - a reserved name (`outputs`, `from_files`, `output`, `output_dir`, `name`,
   `help`);
 - a param type other than `str`, `int`, `float` or `bool` (also a type
-  error for mypy);
+  error for a type checker);
 - a bad `param()`: a default of the wrong type or outside `choices`, or a
   required param with a default.
 

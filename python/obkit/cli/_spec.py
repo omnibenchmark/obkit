@@ -33,7 +33,7 @@ class SpecError(ValueError):
 
 # param() needs to tell "no default given" (required) from `default=None`
 # (optional, None when absent), so its default is this sentinel, not None.
-# An enum member, so mypy can narrow it away with `is`.
+# An enum member, so a type checker can narrow it away with `is`.
 class _Unset(enum.Enum):
     UNSET = enum.auto()
 

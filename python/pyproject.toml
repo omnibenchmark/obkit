@@ -30,7 +30,7 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=7", "ruff>=0.6", "mypy>=1.10"]
+dev = ["pytest>=7", "ruff>=0.6", "ty>=1.0"]
 
 [project.urls]
 Homepage = "https://omnibenchmark.org"

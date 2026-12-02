@@ -1,9 +1,9 @@
 Package: obkit
 Type: Package
 Title: Omnibenchmark Utility Toolkit
-# x-release-please-start-version
+Config/release-please/start: x-release-please-start-version
 Version: 0.0.7
-# x-release-please-end
+Config/release-please/end: x-release-please-end
 Authors@R: c(
     person(given = "Ben", family = "Carrillo",
            email = "ben.uzh@proton.me", role = c("aut", "cre")),

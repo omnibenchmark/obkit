@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from obkit import parse
-from obkit.parse import Args, MissingOutputWarning, Param, Spec, SpecError
+from obkit import cli
+from obkit.cli import Args, MissingOutputWarning, Param, Spec, SpecError
 
 SCHEMAS = Path(__file__).parent / "fixtures" / "schemas"
 
@@ -42,7 +42,7 @@ def ob_argv(run, *extra):
 
 def module_spec():
     return (
-        parse.inputs("matrix_h5", "labels_tsv")
+        cli.inputs("matrix_h5", "labels_tsv")
         .params(offset=int, k=int)
         .outputs("result_tsv", "summary_json")
     )
@@ -100,7 +100,7 @@ def test_steps_in_any_order_give_the_same_result(run):
     argv = ob_argv(run)
     a = module_spec().parse(argv)
     b = (
-        parse.outputs("result_tsv", "summary_json")
+        cli.outputs("result_tsv", "summary_json")
         .params(k=int)
         .inputs("matrix_h5", "labels_tsv")
         .params(offset=int)
@@ -110,7 +110,7 @@ def test_steps_in_any_order_give_the_same_result(run):
 
 
 def test_spec_is_immutable():
-    s = parse.params(k=int)
+    s = cli.params(k=int)
     s2 = s.outputs("result_tsv")
     assert s.declared_outputs == ()
     assert s2.declared_outputs == ("result_tsv",)
@@ -122,7 +122,7 @@ def test_spec_is_immutable():
 def test_schema_inputs(run):
     out = run["out"]
     args = (
-        parse.schema(SCHEMAS / "transform.json")
+        cli.schema(SCHEMAS / "transform.json")
         .params(k=int)
         .outputs("result_tsv")
         .parse(
@@ -138,7 +138,7 @@ def test_schema_inputs(run):
 
 
 def test_schema_dest_and_flag_names(run):
-    args = parse.schema(SCHEMAS / "dotted.json").parse(
+    args = cli.schema(SCHEMAS / "dotted.json").parse(
         ["--scores.tsv", str(run["matrix"]), "--labels.tsv", str(run["labels"])]
     )
     assert args.scores == run["matrix"]  # from "dest"
@@ -147,19 +147,19 @@ def test_schema_dest_and_flag_names(run):
 
 def test_schema_skips_ob_entries_and_ignores_type(tmp_path):
     # --output_dir and --name are obkit's own
-    assert parse.schema(SCHEMAS / "reserved.json").declared_inputs == ()
+    assert cli.schema(SCHEMAS / "reserved.json").declared_inputs == ()
     # --from-files is always read, so not an input
-    sch = parse.schema(SCHEMAS / "gather.json")
+    sch = cli.schema(SCHEMAS / "gather.json")
     assert [i.name for i in sch.declared_inputs] == ["labels_tsv"]
 
     p = tmp_path / "typed.json"
     p.write_text(json.dumps({"args": [{"flag": "--n", "type": "integer"}]}))
-    assert [i.name for i in parse.schema(p).declared_inputs] == ["n"]  # still an input
+    assert [i.name for i in cli.schema(p).declared_inputs] == ["n"]  # still an input
 
 
 def test_schema_help_and_stage_reach_help(capsys):
     with pytest.raises(SystemExit):
-        parse.schema(SCHEMAS / "transform.json").outputs("result_tsv").parse(["--help"])
+        cli.schema(SCHEMAS / "transform.json").outputs("result_tsv").parse(["--help"])
     out = " ".join(capsys.readouterr().out.split())  # argparse wraps lines
     assert "stage transform" in out
     assert "Input matrix (HDF5)" in out
@@ -184,7 +184,7 @@ def test_bad_schema_files(tmp_path, content, message):
     if content is not None:
         p.write_text(content)
     with pytest.raises(SpecError, match=message):
-        parse.schema(p)
+        cli.schema(p)
 
 
 # --- declaration errors ----------------------------------------------------
@@ -192,15 +192,15 @@ def test_bad_schema_files(tmp_path, content, message):
 
 def test_schema_and_inputs_are_exclusive():
     with pytest.raises(SpecError, match="not both"):
-        parse.schema(SCHEMAS / "transform.json").inputs("extra_tsv")
+        cli.schema(SCHEMAS / "transform.json").inputs("extra_tsv")
     with pytest.raises(SpecError, match="not both"):
-        parse.inputs("extra_tsv").schema(SCHEMAS / "transform.json")
+        cli.inputs("extra_tsv").schema(SCHEMAS / "transform.json")
     with pytest.raises(SpecError, match="only one schema"):
-        parse.schema(SCHEMAS / "transform.json").schema(SCHEMAS / "other.json")
+        cli.schema(SCHEMAS / "transform.json").schema(SCHEMAS / "other.json")
 
 
 def test_inputs_by_hand_can_repeat():
-    s = parse.inputs("a").inputs("b")
+    s = cli.inputs("a").inputs("b")
     assert [i.name for i in s.declared_inputs] == ["a", "b"]
 
 
@@ -209,39 +209,39 @@ def test_inputs_by_hand_can_repeat():
 )
 def test_reserved_names(name):
     with pytest.raises(SpecError, match="reserved"):
-        parse.inputs(name)
+        cli.inputs(name)
     with pytest.raises(SpecError, match="reserved"):
-        parse.params(**{name: int})
+        cli.params(**{name: int})
 
 
 def test_duplicate_names():
     with pytest.raises(SpecError, match="more than once"):
-        parse.inputs("a").params(a=int)
+        cli.inputs("a").params(a=int)
     with pytest.raises(SpecError, match="more than once"):
-        parse.params(a=int).params(a=float)
+        cli.params(a=int).params(a=float)
     with pytest.raises(SpecError, match="more than once"):
-        parse.outputs("x").outputs("x")
+        cli.outputs("x").outputs("x")
     with pytest.raises(SpecError, match="more than once"):
-        parse.inputs("a", "a")
+        cli.inputs("a", "a")
 
 
 def test_bad_names_and_empty_steps():
     with pytest.raises(SpecError, match="not a valid name"):
-        parse.inputs("bad-name")
+        cli.inputs("bad-name")
     with pytest.raises(SpecError, match="not a valid output id"):
-        parse.outputs("a=b")
-    for step in (parse.inputs, parse.outputs):
+        cli.outputs("a=b")
+    for step in (cli.inputs, cli.outputs):
         with pytest.raises(SpecError, match="at least one"):
             step()
     with pytest.raises(SpecError, match="at least one"):
-        parse.params()
+        cli.params()
 
 
 def test_unknown_type():
     with pytest.raises(SpecError, match="'integer' is not a param type"):
-        parse.params(k="integer")  # type: ignore[arg-type]
+        cli.params(k="integer")  # type: ignore[arg-type]
     with pytest.raises(SpecError, match="is not a param type"):
-        parse.param(Path)  # type: ignore[type-var]
+        cli.param(Path)  # type: ignore[type-var]
 
 
 # --- types -----------------------------------------------------------------
@@ -260,7 +260,7 @@ def test_unknown_type():
     ],
 )
 def test_types(type_, raw, value):
-    args = parse.params(v=type_).parse(["--v", raw])
+    args = cli.params(v=type_).parse(["--v", raw])
     assert args.v == value
     assert type(args.v) is type(value)
 
@@ -276,7 +276,7 @@ def test_types(type_, raw, value):
 )
 def test_bad_values(capsys, type_, raw, message):
     with pytest.raises(SystemExit) as e:
-        parse.params(v=type_).parse(["--v", raw])
+        cli.params(v=type_).parse(["--v", raw])
     assert e.value.code == 2
     assert message in capsys.readouterr().err
 
@@ -286,11 +286,11 @@ def test_bad_values(capsys, type_, raw, message):
     [(["--scale"], True), (["--scale", "False"], False), (["--scale=true"], True)],
 )
 def test_bool_forms(argv, expected):
-    assert parse.params(scale=bool).parse(argv).scale is expected
+    assert cli.params(scale=bool).parse(argv).scale is expected
 
 
 def test_bool_bare_then_next_flag():
-    args = parse.params(scale=bool, k=int).parse(["--scale", "--k", "1"])
+    args = cli.params(scale=bool, k=int).parse(["--scale", "--k", "1"])
     assert args.scale is True
     assert args.k == 1
 
@@ -299,12 +299,12 @@ def test_bool_bare_then_next_flag():
 
 
 def test_param_forms():
-    s = parse.params(
+    s = cli.params(
         k=int,
-        n_iter=parse.param(int, default=15),
-        seed=parse.param(int, required=False),
-        alpha=parse.param(float, default=None),
-        method=parse.param(str, default="fast", choices=["fast", "exact"]),
+        n_iter=cli.param(int, default=15),
+        seed=cli.param(int, required=False),
+        alpha=cli.param(float, default=None),
+        method=cli.param(str, default="fast", choices=["fast", "exact"]),
     )
     args = s.parse(["--k", "3"])
     assert args.as_dict() == {
@@ -322,21 +322,21 @@ def test_param_forms():
 
 def test_missing_required_param(capsys):
     with pytest.raises(SystemExit):
-        parse.params(k=int, n_iter=int).parse(["--n_iter", "1"])
+        cli.params(k=int, n_iter=int).parse(["--n_iter", "1"])
     assert "required: --k" in capsys.readouterr().err
 
 
 def test_value_outside_choices(capsys):
-    s = parse.params(method=parse.param(str, choices=["fast"]))
+    s = cli.params(method=cli.param(str, choices=["fast"]))
     with pytest.raises(SystemExit):
         s.parse(["--method", "exact"])
     assert "invalid choice: 'exact'" in capsys.readouterr().err
 
 
 def test_float_default_and_choices_are_floats():
-    p = parse.param(float, default=1, choices=[1, 2.5])
+    p = cli.param(float, default=1, choices=[1, 2.5])
     assert p == Param(type=float, required=False, default=1.0, choices=(1.0, 2.5))
-    assert parse.params(r=p).parse(["--r", "2.5"]).r == 2.5
+    assert cli.params(r=p).parse(["--r", "2.5"]).r == 2.5
 
 
 @pytest.mark.parametrize(
@@ -354,7 +354,7 @@ def test_float_default_and_choices_are_floats():
 )
 def test_bad_param(kwargs, message):
     with pytest.raises(SpecError, match=message):
-        parse.param(int, **kwargs)
+        cli.param(int, **kwargs)
 
 
 # --- ob's flags ------------------------------------------------------------
@@ -428,13 +428,13 @@ def test_no_prefix_matching(capsys, run):
 
 def test_split_list_hint(capsys):
     with pytest.raises(SystemExit):
-        parse.params(ks=str).parse(["--ks", "[1,", "2]"])
+        cli.params(ks=str).parse(["--ks", "[1,", "2]"])
     assert "list value the shell split" in capsys.readouterr().err
 
 
 def test_split_string_hint(capsys):
     with pytest.raises(SystemExit):
-        parse.params(label=str).parse(["--label", "two", "words"])
+        cli.params(label=str).parse(["--label", "two", "words"])
     assert "arrives as several words" in capsys.readouterr().err
 
 
@@ -487,9 +487,9 @@ def test_path_problems_are_reported_together(capsys, run):
 
 def test_module_functions_start_a_spec():
     for spec in (
-        parse.schema(SCHEMAS / "transform.json"),
-        parse.inputs("a"),
-        parse.params(a=int),
-        parse.outputs("a"),
+        cli.schema(SCHEMAS / "transform.json"),
+        cli.inputs("a"),
+        cli.params(a=int),
+        cli.outputs("a"),
     ):
         assert isinstance(spec, Spec)

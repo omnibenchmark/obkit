@@ -23,7 +23,7 @@ jobs:
         run: pytest
         working-directory: python
       - name: Type check
-        run: mypy --strict obkit/parse
+        run: mypy --strict obkit/cli
         working-directory: python
 
   ruff:

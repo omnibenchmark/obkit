@@ -1,4 +1,4 @@
-# parse: usage
+# cli: usage
 
 Parses the command line omnibenchmark gives a module. ob (api 0.8) calls an
 entrypoint as
@@ -28,17 +28,17 @@ The R package provides the same steps as `cli_schema()`, `cli_inputs()`,
 
 ---
 
-## Python: `obkit.parse`
+## Python: `obkit.cli`
 
 Standard library only; typed (`py.typed`).
 
 ### With a stage schema
 
 ```python
-from obkit import parse
+from obkit import cli
 
 args = (
-    parse.schema("src/common/schema/transform.json")
+    cli.schema("src/common/schema/transform.json")
     .params(k=int, method=str)
     .outputs("result_tsv", "summary_json")
     .parse()
@@ -54,7 +54,7 @@ args.from_files                 # None: not a gather
 
 ```python
 args = (
-    parse.inputs("matrix_h5", "labels_tsv")
+    cli.inputs("matrix_h5", "labels_tsv")
     .params(offset=int, k=int)
     .outputs("result_tsv", "summary_json")
     .parse()
@@ -69,7 +69,7 @@ parsed until `.parse()`:
 
 ```python
 args = (
-    parse.outputs("result_tsv", "summary_json")
+    cli.outputs("result_tsv", "summary_json")
     .params(k=int)
     .schema("src/common/schema/transform.json")
     .parse()
@@ -79,7 +79,7 @@ args = (
 ### A gather
 
 ```python
-args = parse.inputs("labels_tsv").outputs("summary_tsv").parse()
+args = cli.inputs("labels_tsv").outputs("summary_tsv").parse()
 args.from_files                 # pathlib.Path to the gather manifest
 ```
 
@@ -91,11 +91,11 @@ param accepts both forms ob writes: a bare `--scale` (True) and
 rest:
 
 ```python
-parse.params(
+cli.params(
     k=int,                                                    # required
-    n_iter=parse.param(int, default=15),                      # 15 when absent
-    seed=parse.param(int, required=False),                    # None when absent
-    method=parse.param(str, default="fast", choices=["fast", "exact"]),
+    n_iter=cli.param(int, default=15),                      # 15 when absent
+    seed=cli.param(int, required=False),                    # None when absent
+    method=cli.param(str, default="fast", choices=["fast", "exact"]),
 )
 ```
 

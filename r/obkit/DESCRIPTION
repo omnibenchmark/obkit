@@ -1,21 +1,21 @@
 Package: obkit
 Type: Package
 Title: Omnibenchmark Utility Toolkit
-Version: 0.0.7
+Version: 0.0.8
 Authors@R: c(
     person(given = "Ben", family = "Carrillo",
            email = "ben.uzh@proton.me", role = c("aut", "cre")),
     person(given = "Mark", family = "Robinson", 
            role = "aut", email = "mark.robinson@mls.uzh.ch") )
 Description: Lean utilities for omnibenchmark workflows. Provides structured
-    JSONL event logging (logger_init(), logger_emit()), profiler alignment
-    helpers, arg parsing simplifications, with minimal dependencies.
+    JSONL event logging, profiler alignment helpers, arg parsing simplifications,
+    with minimal dependencies.
 License: MIT + file LICENSE
 Encoding: UTF-8
 Imports:
     jsonlite, 
     argparser
-Depends: R (>= 4.4.0)
+Depends: R (>= 4.1.0)
 Suggests:
     ggplot2,
     testthat (>= 3.0.0)

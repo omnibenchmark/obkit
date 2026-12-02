@@ -19,11 +19,11 @@ build:
 
 requirements:
   host:
-    - r-base >=4.0
+    - r-base >=4.1
     - r-jsonlite
     - r-argparser
   run:
-    - r-base >=4.0
+    - r-base >=4.1
     - r-jsonlite
     - r-argparser
 

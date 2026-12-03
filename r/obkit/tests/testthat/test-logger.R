@@ -12,6 +12,35 @@ test_that("logger_init creates missing directory and returns log path", {
   expect_equal(basename(p), "obkit-events.jsonl")
 })
 
+test_that("logger_init(file =) writes to that file", {
+  d <- file.path(tempdir(), paste0("ob-file-", as.integer(Sys.time())))
+  on.exit(unlink(d, recursive = TRUE), add = TRUE)
+  f <- file.path(d, "sub", "events.jsonl")
+  p <- logger_init(file = f)
+  expect_equal(basename(p), "events.jsonl")
+  expect_true(file.exists(f))  # created at init, before any event
+  logger_emit("align", "start")
+  expect_length(read_events(f), 1)
+})
+
+test_that("logger_init creates the log and keeps existing events", {
+  d <- file.path(tempdir(), paste0("ob-keep-", as.integer(Sys.time())))
+  on.exit(unlink(d, recursive = TRUE), add = TRUE)
+  p <- logger_init(dir = d)
+  expect_true(file.exists(p))
+  expect_length(readLines(p), 0)
+  logger_emit("align", "start")
+  logger_init(d)  # again: appends, does not empty the log
+  expect_length(read_events(p), 1)
+})
+
+test_that("logger_init(file =) rejects a directory and both forms", {
+  d <- tempdir()
+  expect_error(logger_init(file = d), "is a directory")
+  expect_error(logger_init(d, file = file.path(d, "e.jsonl")), "not both")
+  expect_error(logger_init(file = ""), "non-empty")
+})
+
 test_that("logger_init rejects bad input", {
   expect_error(logger_init(""), "non-empty")
   expect_error(logger_init(NULL), "non-empty")

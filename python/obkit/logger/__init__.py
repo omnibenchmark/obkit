@@ -11,11 +11,39 @@ _state = {
 }
 
 
-def init_logger(path):
-    if not isinstance(path, (str, Path)) or not str(path):
-        raise ValueError("init_logger(): 'path' must be a non-empty string or Path")
-    os.makedirs(path, exist_ok=True)
-    log_file = os.path.join(os.path.realpath(path), "obkit-events.jsonl")
+def _non_empty(value, name):
+    if not isinstance(value, (str, Path)) or not str(value):
+        raise ValueError(f"init_logger(): '{name}' must be a non-empty string or Path")
+
+
+def init_logger(dir=None, *, file=None):
+    """Set where `emit()` appends events, create that file, and return its path.
+
+    - `init_logger(dir)`: `<dir>/obkit-events.jsonl`;
+    - `init_logger(file=path)`: exactly `path`, e.g. the path ob passes for an
+      events output (`--output events=PATH`).
+
+    Give one of the two. Missing directories are created, and so is the file
+    (empty), so a declared events output exists even if nothing is emitted.
+    """
+    if dir is not None and file is not None:
+        raise ValueError("init_logger(): give 'dir' or 'file', not both")
+    if file is None:
+        _non_empty(dir, "dir")
+        os.makedirs(dir, exist_ok=True)
+        log_file = os.path.join(os.path.realpath(dir), "obkit-events.jsonl")
+    else:
+        _non_empty(file, "file")
+        if os.path.isdir(file):
+            raise ValueError(
+                f"init_logger(): file {file} is a directory; pass it as 'dir'"
+            )
+        parent = os.path.dirname(os.path.abspath(file))
+        os.makedirs(parent, exist_ok=True)
+        log_file = os.path.join(os.path.realpath(parent), os.path.basename(file))
+    # append mode: an existing log keeps its events
+    with open(log_file, "a", encoding="utf-8"):
+        pass
     _state["log_file"] = log_file
     _state["warned_uninit"] = False
     return log_file

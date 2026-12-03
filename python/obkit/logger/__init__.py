@@ -1,22 +1,33 @@
+from __future__ import annotations
+
 import json
 import os
 import socket
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any, Literal, TypedDict
 
-_state = {
+
+class _State(TypedDict):
+    log_file: str | None
+    warned_uninit: bool
+
+
+_state: _State = {
     "log_file": None,
     "warned_uninit": False,
 }
 
 
-def _non_empty(value, name):
-    if not isinstance(value, (str, Path)) or not str(value):
+def _non_empty(value: str | Path, name: str) -> None:
+    if not str(value):
         raise ValueError(f"init_logger(): '{name}' must be a non-empty string or Path")
 
 
-def init_logger(*, dir=None, file=None):
+def init_logger(
+    *, dir: str | Path | None = None, file: str | Path | None = None
+) -> str:
     """Set where `emit()` appends events, create that file, and return its path.
 
     - `init_logger(dir=path)`: `<path>/obkit-events.jsonl`;
@@ -28,13 +39,7 @@ def init_logger(*, dir=None, file=None):
     """
     if dir is not None and file is not None:
         raise ValueError("init_logger(): give 'dir' or 'file', not both")
-    if dir is None and file is None:
-        raise ValueError("init_logger(): give 'dir' or 'file'")
-    if file is None:
-        _non_empty(dir, "dir")
-        os.makedirs(dir, exist_ok=True)
-        log_file = os.path.join(os.path.realpath(dir), "obkit-events.jsonl")
-    else:
+    if file is not None:
         _non_empty(file, "file")
         if os.path.isdir(file):
             raise ValueError(
@@ -43,6 +48,12 @@ def init_logger(*, dir=None, file=None):
         parent = os.path.dirname(os.path.abspath(file))
         os.makedirs(parent, exist_ok=True)
         log_file = os.path.join(os.path.realpath(parent), os.path.basename(file))
+    elif dir is not None:
+        _non_empty(dir, "dir")
+        os.makedirs(dir, exist_ok=True)
+        log_file = os.path.join(os.path.realpath(dir), "obkit-events.jsonl")
+    else:
+        raise ValueError("init_logger(): give 'dir' or 'file'")
     # append mode: an existing log keeps its events
     with open(log_file, "a", encoding="utf-8"):
         pass
@@ -51,12 +62,18 @@ def init_logger(*, dir=None, file=None):
     return log_file
 
 
-def _iso_ts():
+def _iso_ts() -> str:
     now = datetime.now(UTC)
     return now.strftime("%Y-%m-%dT%H:%M:%S.") + f"{now.microsecond // 1000:03d}Z"
 
 
-def emit(event, phase, attrs=None):
+def emit(
+    event: str,
+    phase: Literal["start", "end"],
+    attrs: dict[str, Any] | None = None,
+) -> bool:
+    """Append one event to the log; True if it was written. Never raises on a
+    failed write, only on bad arguments."""
     if not isinstance(event, str) or not event:
         raise ValueError("emit(): 'event' must be a non-empty string")
     if phase not in ("start", "end"):
@@ -72,7 +89,7 @@ def emit(event, phase, attrs=None):
             _state["warned_uninit"] = True
         return False
 
-    rec = {
+    rec: dict[str, Any] = {
         "ts": _iso_ts(),
         "event": event,
         "phase": phase,
@@ -92,3 +109,6 @@ def emit(event, phase, attrs=None):
     except Exception as e:  # noqa: BLE001 -- logging must never crash the caller
         print(f"obkit: emit() write failed: {e}", file=sys.stderr)
         return False
+
+
+__all__ = ["emit", "init_logger"]

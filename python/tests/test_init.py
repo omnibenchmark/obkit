@@ -25,6 +25,35 @@ def test_init_logger_accepts_path_object():
         assert os.path.basename(p) == "obkit-events.jsonl"
 
 
+def test_init_logger_file_writes_to_that_file():
+    with tempfile.TemporaryDirectory() as base:
+        f = Path(base) / "new-subdir" / "events.jsonl"
+        p = init_logger(file=f)
+        assert p == os.path.join(os.path.realpath(f.parent), "events.jsonl")
+        assert f.read_text() == ""  # created at init, before any event
+        emit("align", "start")
+        assert f.read_text().count("\n") == 1
+
+
+def test_init_logger_creates_the_log_and_keeps_existing_events():
+    with tempfile.TemporaryDirectory() as base:
+        p = Path(init_logger(dir=base))
+        assert p.read_text() == ""  # created at init, before any event
+        emit("align", "start")
+        init_logger(base)  # again: appends, does not empty the log
+        assert p.read_text().count("\n") == 1
+
+
+def test_init_logger_file_rejects_a_directory_and_both_forms():
+    with tempfile.TemporaryDirectory() as base:
+        with pytest.raises(ValueError, match="is a directory"):
+            init_logger(file=base)
+        with pytest.raises(ValueError, match="not both"):
+            init_logger(base, file=Path(base) / "e.jsonl")
+        with pytest.raises(ValueError):
+            init_logger(file="")
+
+
 def test_init_logger_rejects_bad_input():
     with pytest.raises((ValueError, TypeError)):
         init_logger("")

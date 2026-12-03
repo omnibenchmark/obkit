@@ -114,13 +114,13 @@ def emit(
 
 
 @contextmanager
-def span(event: str) -> Generator[dict[str, Any], None, None]:
+def phase(event: str) -> Generator[dict[str, Any], None, None]:
     """Mark the block as one step: a start event before it, an end event after.
 
-        with span("pca"):
+        with phase("pca"):
             run_pca(...)
 
-        with span("align") as attrs:
+        with phase("align") as attrs:
             attrs["reads"] = align(...)
 
     The block may add to `attrs`, which go on the end event. The end event is
@@ -138,4 +138,4 @@ def span(event: str) -> Generator[dict[str, Any], None, None]:
         emit(event, "end", attrs or None)
 
 
-__all__ = ["emit", "init_logger", "span"]
+__all__ = ["emit", "init_logger", "phase"]

@@ -110,7 +110,7 @@ logger_emit <- function(event, phase, attrs = NULL) {
 #' is evaluated lazily, only after `expr` has run, so it can refer to
 #' variables the block created. The end event is also written when `expr`
 #' (or `attrs`) fails: it then carries whatever `attrs` could be evaluated
-#' plus `error = TRUE`, and the error propagates. Spans can be nested.
+#' plus `error = TRUE`, and the error propagates. Phases can be nested.
 #'
 #' @param event Caller-supplied step name.
 #' @param expr The code of the step; it runs in the caller's environment.
@@ -118,16 +118,16 @@ logger_emit <- function(event, phase, attrs = NULL) {
 #' @return The value of `expr`, invisibly.
 #' @examples
 #' \dontrun{
-#' logger_span("pca", {
+#' with_logger_phase("pca", {
 #'   pca <- run_pca(x)
 #' })
 #'
-#' logger_span("align", {
+#' with_logger_phase("align", {
 #'   reads <- align()
 #' }, attrs = list(reads = reads))
 #' }
 #' @export
-logger_span <- function(event, expr, attrs = NULL) {
+with_logger_phase <- function(event, expr, attrs = NULL) {
   logger_emit(event, "start")
   emitted <- FALSE
   on.exit(if (!emitted) {

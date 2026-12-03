@@ -23,7 +23,7 @@ jobs:
         run: pytest
         working-directory: python
       - name: Type check
-        run: ty check --error-on-warning obkit/cli
+        run: ty check --error-on-warning obkit
         working-directory: python
 
   ruff:

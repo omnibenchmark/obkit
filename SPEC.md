@@ -32,9 +32,14 @@ The keywords MUST, SHOULD, and MAY follow RFC 2119.
   processes can add events to the same file sequentially.
 - Readers MUST tolerate a trailing partial line (a writer killed
   mid-write) by discarding it.
-- File path: `<log_dir>/obkit-events.jsonl`, where `<log_dir>` is
-  the directory configured by the host application (e.g. via an
-  `init_logger(path)` call).
+- File path: by default `<log_dir>/obkit-events.jsonl`, where
+  `<log_dir>` is the directory configured by the host application (e.g.
+  via an `init_logger(dir)` call). A host MAY instead configure the file
+  path itself (e.g. `init_logger(file=...)`), for instance when a
+  workflow manager decides where each output goes; readers then need to
+  be given that path.
+- Implementations SHOULD create the file (empty) when the logger is
+  initialized, so it exists even if no event is written.
 
 Concurrent writers from multiple processes to the same file are out of
 scope for v0.1. Hosts that need parallelism SHOULD give each process

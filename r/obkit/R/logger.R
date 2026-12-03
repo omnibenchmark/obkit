@@ -110,3 +110,40 @@ logger_emit <- function(event, phase, attrs = NULL) {
   })
   invisible(ok)
 }
+
+#' Mark a block of code as one step.
+#'
+#' Emits a start event, evaluates `expr`, then emits the end event. `attrs`
+#' is evaluated lazily, only after `expr` has run, so it can refer to
+#' variables the block created. The end event is also written when `expr`
+#' (or `attrs`) fails: it then carries whatever `attrs` could be evaluated
+#' plus `error = TRUE`, and the error propagates. Spans can be nested.
+#'
+#' @param event Caller-supplied step name.
+#' @param expr The code of the step; it runs in the caller's environment.
+#' @param attrs Optional named list of details for the end event.
+#' @return The value of `expr`, invisibly.
+#' @examples
+#' \dontrun{
+#' logger_span("pca", {
+#'   pca <- run_pca(x)
+#' })
+#'
+#' logger_span("align", {
+#'   reads <- align()
+#' }, attrs = list(reads = reads))
+#' }
+#' @export
+logger_span <- function(event, expr, attrs = NULL) {
+  logger_emit(event, "start")
+  emitted <- FALSE
+  on.exit(if (!emitted) {
+    # expr (or attrs) failed: attrs may refer to what the block never created
+    a <- tryCatch(attrs, error = function(e) NULL)
+    logger_emit(event, "end", c(if (is.list(a)) a, list(error = TRUE)))
+  }, add = TRUE)
+  value <- expr
+  logger_emit(event, "end", attrs)  # attrs is evaluated only now, after expr
+  emitted <- TRUE
+  invisible(value)
+}

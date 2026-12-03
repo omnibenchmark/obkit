@@ -2,7 +2,8 @@
 
 Structured JSONL lifecycle event logger. Wire format: [spec-logger.md](spec-logger.md).
 
-Two calls cover the full API: initialise once, emit at phase boundaries.
+Initialise once, then mark each step of the work with a start and an end
+event.
 
 ---
 
@@ -19,58 +20,94 @@ pip install obkit
 ### API
 
 ```python
-from obkit.logger import init_logger, emit
+from obkit.logger import emit, init_logger, span
 
-init_logger(dir="/path/to/logs")
+init_logger(dir="/path/to/logs")       # or init_logger(file=...)
+
+with span("download"):             # a start event, then an end event
+    fetch_data()
 ```
 
-`init_logger(dir=...)` creates the directory if needed and sets the output
-file to `<dir>/obkit-events.jsonl`. Must be called before any `emit`.
+The same two events, written explicitly:
 
-To write to a file of your choosing instead, such as the path omnibenchmark
-passes for an events output (`--output events=PATH`), pass it as `file`:
+```python
+emit("download", "start")
+fetch_data()
+emit("download", "end")
+```
+
+#### `init_logger(dir=...)` / `init_logger(file=...)`
+
+Sets where events go; call it once, before any `span` or `emit`.
+`init_logger(dir=...)` writes to `<dir>/obkit-events.jsonl`. `init_logger(file=...)`
+writes to exactly that file, such as the path omnibenchmark passes for an
+events output:
 
 ```python
 init_logger(file=args.outputs["events"])
 ```
 
-Give either `dir` or `file`, by name, not both. Missing directories are created, and
-so is the log file (empty), so it exists even if nothing is emitted. A `file`
-that is an existing directory is an error.
+Give either `dir` or `file`, by name, not both. Missing directories are
+created, and so is the log file (empty), so it exists even if nothing is emitted. A `file` that
+is an existing directory is an error.
+
+#### `span(event)`
+
+Marks a block as one step: the start event before it, the end event after it.
+Spans can be nested.
 
 ```python
-emit("align", "start")
-# … do work …
-emit("align", "end")
+with span("cluster"):
+    with span("leiden"):
+        run_leiden()
 ```
 
-`emit(event, phase, attrs=None)` appends one JSONL record with a UTC
-timestamp, PID, and hostname.
+The block gets an empty dict it may add to; it goes on the end event as
+`attrs` (see below for what belongs there):
+
+```python
+with span("align") as attrs:
+    attrs["reads"] = align()
+```
+
+The end event is written even if the block raises; its `attrs` then also
+carry `"error": true`, and the exception propagates.
+
+#### `emit(event, phase, attrs=None)`
+
+Writes a single event, for steps that do not fit a block: a step that starts
+and ends in different places (functions, callbacks), or steps that overlap
+rather than nest. Each record has a UTC timestamp, PID and
+hostname.
 
 | argument | type | notes |
 |----------|------|-------|
-| `event`  | `str` | caller-supplied phase name, e.g. `"align"` |
+| `event`  | `str` | the step's name, e.g. `"align"` |
 | `phase`  | `str` | `"start"` or `"end"` |
-| `attrs`  | `dict` | optional extra scalar fields |
+| `attrs`  | `dict` | optional extra fields on this event (see below) |
 
 Returns `True` on success, `False` on I/O failure (never raises on I/O).
 Raises `ValueError` on bad arguments.
 
-### Example
+`attrs` are written as the record's `"attrs"` object; the spec prefers scalar
+values (strings, numbers, booleans):
 
 ```python
-from obkit.logger import init_logger, emit
-
-init_logger(dir="/data/logs/run42")
-
-emit("download", "start")
-fetch_data()
-emit("download", "end")
-
-emit("align", "start", attrs={"ref": "hg38", "threads": 8})
-run_aligner()
-emit("align", "end")
+emit("align", "end", attrs={"reads": 12345})
 ```
+
+```json
+{"ts":"…","event":"align","phase":"end","pid":4021,"host":"node7","attrs":{"reads":12345}}
+```
+
+### Events record timing, outputs record results
+
+The events say which step ran, when it started and ended, and whether it
+failed. What a step produced or found out (the resolution a search settled on,
+the number of clustering runs, the cells left after filtering) belongs in the
+module's own outputs, next to its other results. Parameters and configuration
+are recorded by omnibenchmark in each run's lineage. So we recommend `attrs`
+only for details that belong to the event itself and have no better home.
 
 ---
 
@@ -104,31 +141,49 @@ either `dir` or `file`, by name, not both. Either way the log file is created at
 init.
 
 ```r
+logger_span(event, expr, attrs = NULL)
+```
+
+`logger_span()` marks a block of code as one step: it emits the start event,
+runs `expr` (in the caller's environment), then emits the end event, and
+returns `expr`'s value invisibly. `attrs`, a named list of details for the end
+event, is evaluated only after `expr` has run, so it can refer to variables
+the block created. The end event is written even if `expr` fails; it then
+carries whatever `attrs` could be evaluated plus `error = TRUE`, and the error
+propagates. Spans can be nested.
+
+```r
 logger_emit(event, phase, attrs = NULL)
 ```
 
-`logger_emit()` appends one JSONL record. Returns `TRUE` invisibly on
+`logger_emit()` writes a single event, for steps that do not fit a block.
+It appends one JSONL record. Returns `TRUE` invisibly on
 success, `FALSE` on I/O failure (never stops on I/O). Stops on bad
 arguments.
 
 | argument | type | notes |
 |----------|------|-------|
-| `event`  | character(1) | caller-supplied phase name |
+| `event`  | character(1) | the step's name, e.g. `"align"` |
 | `phase`  | character(1) | `"start"` or `"end"` |
-| `attrs`  | named list   | optional extra scalar fields |
+| `attrs`  | named list   | optional extra fields on this event, written as the record's `"attrs"` object |
 
 ### Example
 
 ```r
 library(obkit)
 
-logger_init(dir = "/data/logs/run42")
+logger_init(dir = "/data/logs/run42")    # or logger_init(file = ...)
 
+logger_span("download", {
+  fetch_data()
+})
+
+logger_span("align", {
+  reads <- align()
+}, attrs = list(reads = reads))
+
+# the same two events for download, written explicitly
 logger_emit("download", "start")
 fetch_data()
 logger_emit("download", "end")
-
-logger_emit("align", "start", attrs = list(ref = "hg38", threads = 8L))
-run_aligner()
-logger_emit("align", "end")
 ```

@@ -20,11 +20,11 @@ pip install obkit
 ### API
 
 ```python
-from obkit.logger import emit, init_logger, span
+from obkit.logger import emit, init_logger, phase
 
 init_logger(dir="/path/to/logs")       # or init_logger(file=...)
 
-with span("download"):             # a start event, then an end event
+with phase("download"):             # a start event, then an end event
     fetch_data()
 ```
 
@@ -38,7 +38,7 @@ emit("download", "end")
 
 #### `init_logger(dir=...)` / `init_logger(file=...)`
 
-Sets where events go; call it once, before any `span` or `emit`.
+Sets where events go; call it once, before any `phase` or `emit`.
 `init_logger(dir=...)` writes to `<dir>/obkit-events.jsonl`. `init_logger(file=...)`
 writes to exactly that file, such as the path omnibenchmark passes for an
 events output:
@@ -51,14 +51,14 @@ Give either `dir` or `file`, by name, not both. Missing directories are
 created, and so is the log file (empty), so it exists even if nothing is emitted. A `file` that
 is an existing directory is an error.
 
-#### `span(event)`
+#### `phase(event)`
 
 Marks a block as one step: the start event before it, the end event after it.
-Spans can be nested.
+Phases can be nested.
 
 ```python
-with span("cluster"):
-    with span("leiden"):
+with phase("cluster"):
+    with phase("leiden"):
         run_leiden()
 ```
 
@@ -66,7 +66,7 @@ The block gets an empty dict it may add to; it goes on the end event as
 `attrs` (see below for what belongs there):
 
 ```python
-with span("align") as attrs:
+with phase("align") as attrs:
     attrs["reads"] = align()
 ```
 
@@ -141,16 +141,16 @@ either `dir` or `file`, by name, not both. Either way the log file is created at
 init.
 
 ```r
-logger_span(event, expr, attrs = NULL)
+with_logger_phase(event, expr, attrs = NULL)
 ```
 
-`logger_span()` marks a block of code as one step: it emits the start event,
+`with_logger_phase()` marks a block of code as one step: it emits the start event,
 runs `expr` (in the caller's environment), then emits the end event, and
 returns `expr`'s value invisibly. `attrs`, a named list of details for the end
 event, is evaluated only after `expr` has run, so it can refer to variables
 the block created. The end event is written even if `expr` fails; it then
 carries whatever `attrs` could be evaluated plus `error = TRUE`, and the error
-propagates. Spans can be nested.
+propagates. Phases can be nested.
 
 ```r
 logger_emit(event, phase, attrs = NULL)
@@ -174,11 +174,11 @@ library(obkit)
 
 logger_init(dir = "/data/logs/run42")    # or logger_init(file = ...)
 
-logger_span("download", {
+with_logger_phase("download", {
   fetch_data()
 })
 
-logger_span("align", {
+with_logger_phase("align", {
   reads <- align()
 }, attrs = list(reads = reads))
 

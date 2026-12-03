@@ -44,16 +44,16 @@ for params, schema files and the checks.
 ### Logging
 
 Mark each step with a start and an end event, either around a block with
-`span()`:
+`phase()`:
 
 ```python
-from obkit.logger import emit, init_logger, span
+from obkit.logger import emit, init_logger, phase
 
 init_logger(dir="/path/to/logdir")              # <dir>/obkit-events.jsonl
 # or a file of your choosing, e.g. the path ob passes for an events output:
 # init_logger(file="/path/to/events.jsonl")
 
-with span("align") as attrs:
+with phase("align") as attrs:
     attrs["reads"] = align()       # optional: details for the end event
 ```
 
@@ -66,7 +66,7 @@ emit("align", "end", attrs={"reads": reads})
 ```
 
 Both write the same two events, the end one with `"attrs": {"reads": …}`.
-`span()` is the tidy choice for a block, and also writes the end event if the
+`phase()` is the tidy choice for a block, and also writes the end event if the
 block raises, marked with `error: true`. `emit()` fits less structured cases:
 a step that starts and ends in different places (functions, callbacks), or
 steps that overlap rather than nest.

@@ -21,7 +21,7 @@ dependencies.
 `logger` and `prof` are submodules of the `obkit` package:
 
 ```python
-from obkit.logger import init_logger, emit, span
+from obkit.logger import init_logger, emit, phase
 from obkit.prof import ...       # coming soon
 ```
 
@@ -34,15 +34,17 @@ pip install obkit
 ### R
 
 `obkit` is a single package. Modules map to function-prefix groups:
-`logger_init()` / `logger_span()` / `logger_emit()` for logger, `prof_*()` for prof.
+`logger_init()` / `logger_emit()` for logger, `prof_*()` for prof.
 This is idiomatic R — there are no submodule namespaces, but the
-prefix makes the grouping explicit.
+prefix makes the grouping explicit. Functions that run a block of code
+follow the `with_*()` convention (as in withr) with the module name after it:
+`with_logger_phase()`.
 
 ```r
 library(obkit)
 logger_init(dir = "/path/to/logs")      # or logger_init(file = "/path/to/events.jsonl")
 
-logger_span("align", {
+with_logger_phase("align", {
   reads <- align()
 }, attrs = list(reads = reads))   # optional: details for the end event
 # or explicitly: logger_emit("align", "start") ... logger_emit("align", "end")

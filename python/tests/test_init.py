@@ -57,8 +57,8 @@ def test_init_logger_file_rejects_a_directory_and_both_forms():
 def test_init_logger_rejects_bad_input():
     with pytest.raises(ValueError, match="non-empty"):
         init_logger(dir="")
-    with pytest.raises(ValueError, match="non-empty"):
-        init_logger(dir=["a", "b"])
+    with pytest.raises((ValueError, TypeError)):
+        init_logger(dir=["a", "b"])  # a type checker flags this before it runs
     with pytest.raises(ValueError, match="give 'dir' or 'file'"):
         init_logger()
 

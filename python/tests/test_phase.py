@@ -11,7 +11,7 @@ def read_events(log_file):
 
 
 def test_phase_writes_a_start_and_an_end_event(tmp_path):
-    log_file = init_logger(tmp_path)
+    log_file = init_logger(dir=tmp_path)
     with phase("pca"):
         pass
     events = read_events(log_file)
@@ -23,7 +23,7 @@ def test_phase_writes_a_start_and_an_end_event(tmp_path):
 
 
 def test_phase_attrs_go_on_the_end_event(tmp_path):
-    log_file = init_logger(tmp_path)
+    log_file = init_logger(dir=tmp_path)
     with phase("align") as attrs:
         attrs["reads"] = 12345
     start, end = read_events(log_file)
@@ -32,7 +32,7 @@ def test_phase_attrs_go_on_the_end_event(tmp_path):
 
 
 def test_phase_nests(tmp_path):
-    log_file = init_logger(tmp_path)
+    log_file = init_logger(dir=tmp_path)
     with phase("cluster"), phase("leiden"):
         pass
     assert [(e["event"], e["phase"]) for e in read_events(log_file)] == [
@@ -44,7 +44,7 @@ def test_phase_nests(tmp_path):
 
 
 def test_phase_marks_a_failed_step_and_reraises(tmp_path):
-    log_file = init_logger(tmp_path)
+    log_file = init_logger(dir=tmp_path)
     with pytest.raises(RuntimeError, match="boom"), phase("load") as attrs:
         attrs["n_cells"] = 10
         raise RuntimeError("boom")

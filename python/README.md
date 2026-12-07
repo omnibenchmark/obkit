@@ -43,17 +43,35 @@ for params, schema files and the checks.
 
 ### Logging
 
-```python
-from obkit.logger import init_logger, emit
+Mark each step with a start and an end event, either around a block with
+`phase()`:
 
-init_logger(dir="/path/to/logdir")
-emit("align", "start")
-# ... do work ...
-emit("align", "end", attrs={"reads": 12345})
+```python
+from obkit.logger import emit, init_logger, phase
+
+init_logger(dir="/path/to/logdir")              # <dir>/obkit-events.jsonl
+# or a file of your choosing, e.g. the path ob passes for an events output:
+# init_logger(file="/path/to/events.jsonl")
+
+with phase("align") as attrs:
+    attrs["reads"] = align()       # optional: details for the end event
 ```
 
-Events are written to `obkit-events.jsonl` inside the directory passed to
-`init_logger`. See the [wire format spec](https://github.com/omnibenchmark/obkit/blob/main/docs/spec-logger.md)
+or explicitly with `emit()`:
+
+```python
+emit("align", "start")
+reads = align()
+emit("align", "end", attrs={"reads": reads})
+```
+
+Both write the same two events, the end one with `"attrs": {"reads": …}`.
+`phase()` is the tidy choice for a block, and also writes the end event if the
+block raises, marked with `error: true`. `emit()` fits less structured cases:
+a step that starts and ends in different places (functions, callbacks), or
+steps that overlap rather than nest.
+
+See the [wire format spec](https://github.com/omnibenchmark/obkit/blob/main/docs/spec-logger.md)
 for the record schema.
 
 ## Status

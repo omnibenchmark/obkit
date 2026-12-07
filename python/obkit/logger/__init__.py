@@ -4,6 +4,8 @@ import json
 import os
 import socket
 import sys
+from collections.abc import Generator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal, TypedDict
@@ -111,4 +113,29 @@ def emit(
         return False
 
 
-__all__ = ["emit", "init_logger"]
+@contextmanager
+def phase(event: str) -> Generator[dict[str, Any], None, None]:
+    """Mark the block as one step: a start event before it, an end event after.
+
+        with phase("pca"):
+            run_pca(...)
+
+        with phase("align") as attrs:
+            attrs["reads"] = align(...)
+
+    The block may add to `attrs`, which go on the end event. The end event is
+    written even if the block raises; it then also carries `error: True`, and
+    the exception propagates.
+    """
+    attrs: dict[str, Any] = {}
+    emit(event, "start")
+    try:
+        yield attrs
+    except BaseException:
+        attrs["error"] = True
+        raise
+    finally:
+        emit(event, "end", attrs or None)
+
+
+__all__ = ["emit", "init_logger", "phase"]

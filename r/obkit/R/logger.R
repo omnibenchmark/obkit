@@ -12,16 +12,23 @@
 #' Configures subsequent `logger_emit()` calls to append to
 #' `<dir>/obkit-events.jsonl`, or to exactly `file` (e.g. the path ob
 #' passes for an events output, `--output events=PATH`). Give one of the
-#' two. Missing directories are created, and so is the file (empty), so a
-#' declared events output exists even if nothing is emitted.
+#' two, by name. Missing directories are created, and so is the file
+#' (empty), so a declared events output exists even if nothing is emitted.
 #'
+#' @param ... Must be empty: `dir` and `file` are given by name.
 #' @param dir Directory that will hold `obkit-events.jsonl`.
 #' @param file Path of the event log file itself.
 #' @return The resolved log file path, invisibly.
 #' @export
-logger_init <- function(dir = NULL, file = NULL) {
+logger_init <- function(..., dir = NULL, file = NULL) {
+  if (...length() > 0L) {
+    stop("logger_init(): name the argument, as dir = ... or file = ...")
+  }
   if (!is.null(dir) && !is.null(file)) {
     stop("logger_init(): give 'dir' or 'file', not both")
+  }
+  if (is.null(dir) && is.null(file)) {
+    stop("logger_init(): give 'dir' or 'file'")
   }
   if (is.null(file)) {
     if (!is.character(dir) || length(dir) != 1L || !nzchar(dir)) {

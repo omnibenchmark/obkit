@@ -14,7 +14,7 @@ def read_events(log_file):
 
 def test_emit_writes_required_fields_in_jsonl():
     with tempfile.TemporaryDirectory() as d:
-        log_file = init_logger(d)
+        log_file = init_logger(dir=d)
 
         emit("align", "start")
         emit("align", "end", attrs={"nreads": 12345, "ok": True})
@@ -36,7 +36,7 @@ def test_emit_writes_required_fields_in_jsonl():
 
 def test_emit_validates_phase():
     with tempfile.TemporaryDirectory() as d:
-        init_logger(d)
+        init_logger(dir=d)
         with pytest.raises(ValueError, match=r"start.*end"):
             emit("x", "begin")
         with pytest.raises(ValueError, match=r"non-empty"):
@@ -45,7 +45,7 @@ def test_emit_validates_phase():
 
 def test_emit_appends_across_calls_does_not_truncate():
     with tempfile.TemporaryDirectory() as d:
-        log_file = init_logger(d)
+        log_file = init_logger(dir=d)
         for i in range(5):
             emit(f"e{i}", "start")
         with open(log_file) as f:

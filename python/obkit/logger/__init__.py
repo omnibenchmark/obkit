@@ -16,18 +16,20 @@ def _non_empty(value, name):
         raise ValueError(f"init_logger(): '{name}' must be a non-empty string or Path")
 
 
-def init_logger(dir=None, *, file=None):
+def init_logger(*, dir=None, file=None):
     """Set where `emit()` appends events, create that file, and return its path.
 
-    - `init_logger(dir)`: `<dir>/obkit-events.jsonl`;
+    - `init_logger(dir=path)`: `<path>/obkit-events.jsonl`;
     - `init_logger(file=path)`: exactly `path`, e.g. the path ob passes for an
       events output (`--output events=PATH`).
 
-    Give one of the two. Missing directories are created, and so is the file
+    Give one of the two, by name. Missing directories are created, and so is the file
     (empty), so a declared events output exists even if nothing is emitted.
     """
     if dir is not None and file is not None:
         raise ValueError("init_logger(): give 'dir' or 'file', not both")
+    if dir is None and file is None:
+        raise ValueError("init_logger(): give 'dir' or 'file'")
     if file is None:
         _non_empty(dir, "dir")
         os.makedirs(dir, exist_ok=True)

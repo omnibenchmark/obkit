@@ -7,7 +7,7 @@ test_that("logger_init creates missing directory and returns log path", {
   d <- file.path(tempdir(), paste0("ob-init-", as.integer(Sys.time())))
   on.exit(unlink(d, recursive = TRUE), add = TRUE)
   expect_false(dir.exists(d))
-  p <- logger_init(d)
+  p <- logger_init(dir = d)
   expect_true(dir.exists(d))
   expect_equal(basename(p), "obkit-events.jsonl")
 })
@@ -30,21 +30,25 @@ test_that("logger_init creates the log and keeps existing events", {
   expect_true(file.exists(p))
   expect_length(readLines(p), 0)
   logger_emit("align", "start")
-  logger_init(d)  # again: appends, does not empty the log
+  logger_init(dir = d)  # again: appends, does not empty the log
   expect_length(read_events(p), 1)
 })
 
 test_that("logger_init(file =) rejects a directory and both forms", {
   d <- tempdir()
   expect_error(logger_init(file = d), "is a directory")
-  expect_error(logger_init(d, file = file.path(d, "e.jsonl")), "not both")
+  expect_error(logger_init(dir = d, file = file.path(d, "e.jsonl")), "not both")
   expect_error(logger_init(file = ""), "non-empty")
 })
 
 test_that("logger_init rejects bad input", {
-  expect_error(logger_init(""), "non-empty")
-  expect_error(logger_init(NULL), "non-empty")
-  expect_error(logger_init(c("a", "b")), "non-empty")
+  expect_error(logger_init(dir = ""), "non-empty")
+  expect_error(logger_init(dir = c("a", "b")), "non-empty")
+  expect_error(logger_init(), "give 'dir' or 'file'")
+})
+
+test_that("logger_init takes dir and file by name only", {
+  expect_error(logger_init(tempdir()), "name the argument")
 })
 
 test_that("logger_emit without init warns once and no-ops", {
@@ -59,7 +63,7 @@ test_that("logger_emit without init warns once and no-ops", {
 test_that("logger_emit writes required fields in JSONL", {
   d <- file.path(tempdir(), paste0("ob-emit-", as.integer(Sys.time())))
   on.exit(unlink(d, recursive = TRUE), add = TRUE)
-  log_file <- logger_init(d)
+  log_file <- logger_init(dir = d)
 
   logger_emit("align", "start")
   logger_emit("align", "end", attrs = list(nreads = 12345, ok = TRUE))
@@ -81,7 +85,7 @@ test_that("logger_emit writes required fields in JSONL", {
 test_that("logger_emit validates phase", {
   d <- file.path(tempdir(), paste0("ob-phase-", as.integer(Sys.time())))
   on.exit(unlink(d, recursive = TRUE), add = TRUE)
-  logger_init(d)
+  logger_init(dir = d)
   expect_error(logger_emit("x", "begin"), "start.*end")
   expect_error(logger_emit("", "start"), "non-empty")
 })
@@ -89,7 +93,7 @@ test_that("logger_emit validates phase", {
 test_that("logger_emit appends across calls (does not truncate)", {
   d <- file.path(tempdir(), paste0("ob-append-", as.integer(Sys.time())))
   on.exit(unlink(d, recursive = TRUE), add = TRUE)
-  log_file <- logger_init(d)
+  log_file <- logger_init(dir = d)
   for (i in 1:5) logger_emit(paste0("e", i), "start")
   expect_length(readLines(log_file), 5)
 })

@@ -56,3 +56,42 @@ test_that("steps can be chained in any order", {
     expect_equal(got[keep], expected[keep])
   }
 })
+
+test_that("cli_param gives a default when the flag is absent", {
+  ob <- cli_params(k = "integer",
+                   n_iter = cli_param("integer", default = 15),
+                   scale = cli_param("numeric", default = 2),
+                   method = cli_param("character", default = "fast"))
+  args <- cli_parse(ob, character())
+  expect_identical(args$n_iter, 15L)
+  expect_identical(args$scale, 2)
+  expect_identical(args$method, "fast")
+  expect_true(is.na(args$k))  # a bare type has no default
+  args <- cli_parse(ob, c("--n_iter", "3", "--method", "exact"))
+  expect_identical(args$n_iter, 3L)
+  expect_identical(args$method, "exact")
+})
+
+test_that("cli_param limits a param to its choices", {
+  ob <- cli_params(method = cli_param("character", choices = c("fast", "exact")),
+                   k = cli_param("integer", default = 5, choices = c(5, 10)))
+  args <- cli_parse(ob, c("--method", "exact"))
+  expect_identical(args$method, "exact")
+  expect_identical(args$k, 5L)
+  expect_error(cli_parse(ob, c("--method", "slow")),
+               "--method must be one of: fast, exact; got 'slow'")
+  expect_error(cli_parse(ob, c("--k", "7")), "--k must be one of: 5, 10")
+  # absent and without a default: NA, as for a bare type
+  expect_true(is.na(cli_parse(ob, character())$method))
+})
+
+test_that("cli_param checks its default and choices", {
+  expect_error(cli_param("integer", default = 1.5), "default must be integer")
+  expect_error(cli_param("integer", default = "a"), "default must be integer")
+  expect_error(cli_param("character", choices = 1:2), "choices must be character")
+  expect_error(cli_param("integer", default = c(1, 2)), "single value")
+  expect_error(cli_param("integer", default = 3, choices = c(1, 2)),
+               "default '3' is not one of the choices: 1, 2")
+  expect_error(cli_param("logical", default = TRUE), "is a flag")
+  expect_error(cli_param(c("integer", "numeric")), "single string")
+})

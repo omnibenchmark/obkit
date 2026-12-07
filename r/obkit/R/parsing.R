@@ -11,12 +11,24 @@
     "character")
 }
 
-.cli_add <- function(p, flag, type, help = "") {
+.cli_add <- function(p, flag, type, help = "", default = NULL) {
   type <- .cli_type(type)
   if (type == "logical")
     argparser::add_argument(p, flag, help = help, flag = TRUE)
   else
-    argparser::add_argument(p, flag, help = help, type = type)
+    argparser::add_argument(p, flag, help = help, type = type, default = default)
+}
+
+# `x` as values of argparser type `type`, for cli_param()'s `default` and
+# `choices`; stops if they are not of that type
+.cli_values <- function(x, type, what) {
+  ok <- length(x) > 0L && !anyNA(x) && switch(type,
+    integer = is.numeric(x) && all(x == round(x)),
+    numeric = is.numeric(x),
+    is.character(x))
+  if (!ok)
+    stop(sprintf("cli_param(): %s must be %s values", what, type), call. = FALSE)
+  switch(type, integer = as.integer(x), numeric = as.numeric(x), x)
 }
 
 # A CLI spec accumulates schema args, params and outputs; the argparser parser
@@ -88,6 +100,52 @@ cli_schema <- function(..., description = NULL) {
   ob
 }
 
+#' Declare a param with a default, choices, or both
+#'
+#' For use in [cli_params()], where a bare type string declares a param
+#' with neither.
+#'
+#' @param type One of `"character"`, `"integer"` or `"numeric"` (or the
+#'   aliases `"string"` and `"number"`). A `"logical"` param is a flag
+#'   (`TRUE` when present, `FALSE` when absent), so it takes neither a
+#'   default nor choices.
+#' @param default The value when the flag is absent. Without one, an absent
+#'   param is `NA`.
+#' @param choices The allowed values. A default must be one of them.
+#'
+#' @return An `obkit_cli_param` object.
+#'
+#' @examples
+#' \dontrun{
+#' args <- cli_params(
+#'   k      = "integer",                                       # NA when absent
+#'   n_iter = cli_param("integer", default = 15),              # 15 when absent
+#'   method = cli_param("character", choices = c("fast", "exact"))
+#' ) |>
+#'   cli_parse()
+#' }
+#'
+#' @export
+cli_param <- function(type, default = NULL, choices = NULL) {
+  if (!is.character(type) || length(type) != 1L)
+    stop("cli_param(): type must be a single string, e.g. \"integer\"", call. = FALSE)
+  t <- .cli_type(type)
+  if (t == "logical" && (!is.null(default) || !is.null(choices)))
+    stop("cli_param(): a logical param is a flag (FALSE when absent); ",
+         "it takes no default or choices", call. = FALSE)
+  if (!is.null(choices)) choices <- .cli_values(choices, t, "choices")
+  if (!is.null(default)) {
+    default <- .cli_values(default, t, "default")
+    if (length(default) != 1L)
+      stop("cli_param(): default must be a single value", call. = FALSE)
+    if (!is.null(choices) && !default %in% choices)
+      stop(sprintf("cli_param(): default '%s' is not one of the choices: %s",
+                   default, paste(choices, collapse = ", ")), call. = FALSE)
+  }
+  structure(list(type = type, default = default, choices = choices),
+            class = "obkit_cli_param")
+}
+
 #' Declare additional parameters
 #'
 #' Adds one `--<name>` argument per named argument in `...`, on top of those
@@ -97,7 +155,8 @@ cli_schema <- function(..., description = NULL) {
 #' @param ... Optionally an `obkit_cli` object (supplied automatically when
 #'   piping), followed by named arguments `name = "type"`, where type is one
 #'   of `"character"`, `"integer"`, `"numeric"` or `"logical"` (a flag that
-#'   is `TRUE` when present). `"string"` and `"number"` are accepted as
+#'   is `TRUE` when present), or `name = cli_param(...)` for a param with a
+#'   default, choices, or both. `"string"` and `"number"` are accepted as
 #'   aliases of `"character"` and `"numeric"`.
 #'
 #' @return An `obkit_cli` object.
@@ -111,9 +170,13 @@ cli_params <- function(...) {
   if (length(params) &&
       (is.null(names(params)) || any(names(params) == "")))
     stop("all parameters must be named, e.g. n_comp = \"integer\"", call. = FALSE)
-  for (nm in names(params))
+  for (nm in names(params)) {
+    p <- params[[nm]]
+    if (!inherits(p, "obkit_cli_param")) p <- cli_param(p)
     ob$args[[length(ob$args) + 1L]] <-
-      list(flag = paste0("--", nm), type = params[[nm]], help = "")
+      list(flag = paste0("--", nm), type = p$type, help = "",
+           default = p$default, choices = p$choices)
+  }
   ob
 }
 
@@ -148,7 +211,8 @@ cli_outputs <- function(...) {
 #' everything declared so far, extracts the `--output ID=PATH` pairs, then
 #' parses the rest with [argparser::parse_args()]. Output IDs not declared
 #' with [cli_outputs()] are an error; declared outputs that are not supplied
-#' are simply absent from `outputs`.
+#' are simply absent from `outputs`. A param value outside the param's
+#' `choices` (see [cli_param()]) is an error.
 #'
 #' @param ob An `obkit_cli` object.
 #' @param argv Character vector of arguments. Defaults to
@@ -165,7 +229,13 @@ cli_parse <- function(ob, argv = commandArgs(trailingOnly = TRUE)) {
     stop("expected an object created by cli_schema(), cli_params() or cli_outputs()",
          call. = FALSE)
   p <- argparser::arg_parser(ob$description %||% "")
-  for (a in ob$args) p <- .cli_add(p, a$flag, a$type, a$help)
+  for (a in ob$args) {
+    help <- a$help
+    if (!is.null(a$choices))
+      help <- trimws(paste(help, sprintf("(one of: %s)",
+                                         paste(a$choices, collapse = ", "))))
+    p <- .cli_add(p, a$flag, a$type, help, a$default)
+  }
 
   outputs <- list()
   rest <- character()
@@ -189,6 +259,13 @@ cli_parse <- function(ob, argv = commandArgs(trailingOnly = TRUE)) {
     i <- i + 1L
   }
   args <- argparser::parse_args(p, argv = rest)
+  for (a in ob$args) {
+    if (is.null(a$choices)) next
+    v <- args[[gsub("-", "_", sub("^-+", "", a$flag))]]
+    if (!is.na(v) && !v %in% a$choices)
+      stop(sprintf("%s must be one of: %s; got '%s'", a$flag,
+                   paste(a$choices, collapse = ", "), v), call. = FALSE)
+  }
   args$outputs <- outputs
   args
 }

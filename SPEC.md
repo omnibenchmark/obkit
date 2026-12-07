@@ -34,7 +34,7 @@ The keywords MUST, SHOULD, and MAY follow RFC 2119.
   mid-write) by discarding it.
 - File path: by default `<log_dir>/obkit-events.jsonl`, where
   `<log_dir>` is the directory configured by the host application (e.g.
-  via an `init_logger(dir)` call). A host MAY instead configure the file
+  via an `init_logger(dir=...)` call). A host MAY instead configure the file
   path itself (e.g. `init_logger(file=...)`), for instance when a
   workflow manager decides where each output goes; readers then need to
   be given that path.

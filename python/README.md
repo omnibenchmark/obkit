@@ -46,7 +46,7 @@ for params, schema files and the checks.
 ```python
 from obkit.logger import init_logger, emit
 
-init_logger("/path/to/logdir")
+init_logger(dir="/path/to/logdir")
 emit("align", "start")
 # ... do work ...
 emit("align", "end", attrs={"reads": 12345})

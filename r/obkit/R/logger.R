@@ -9,19 +9,49 @@
 
 #' Initialize the event logger.
 #'
-#' Creates `path` if it does not exist and configures subsequent
-#' `logger_emit()` calls to append to `<path>/obkit-events.jsonl`.
+#' Configures subsequent `logger_emit()` calls to append to
+#' `<dir>/obkit-events.jsonl`, or to exactly `file` (e.g. the path ob
+#' passes for an events output, `--output events=PATH`). Give one of the
+#' two, by name. Missing directories are created, and so is the file
+#' (empty), so a declared events output exists even if nothing is emitted.
 #'
-#' @param path Directory that will hold the event log.
+#' @param ... Must be empty: `dir` and `file` are given by name.
+#' @param dir Directory that will hold `obkit-events.jsonl`.
+#' @param file Path of the event log file itself.
 #' @return The resolved log file path, invisibly.
 #' @export
-logger_init <- function(path) {
-  if (!is.character(path) || length(path) != 1L || !nzchar(path)) {
-    stop("logger_init(): 'path' must be a non-empty string")
+logger_init <- function(..., dir = NULL, file = NULL) {
+  if (...length() > 0L) {
+    stop("logger_init(): name the argument, as dir = ... or file = ...")
   }
-  dir.create(path, showWarnings = FALSE, recursive = TRUE)
-  log_file <- file.path(normalizePath(path, mustWork = TRUE),
-                        "obkit-events.jsonl")
+  if (!is.null(dir) && !is.null(file)) {
+    stop("logger_init(): give 'dir' or 'file', not both")
+  }
+  if (is.null(dir) && is.null(file)) {
+    stop("logger_init(): give 'dir' or 'file'")
+  }
+  if (is.null(file)) {
+    if (!is.character(dir) || length(dir) != 1L || !nzchar(dir)) {
+      stop("logger_init(): 'dir' must be a non-empty string")
+    }
+    dir.create(dir, showWarnings = FALSE, recursive = TRUE)
+    log_file <- file.path(normalizePath(dir, mustWork = TRUE),
+                          "obkit-events.jsonl")
+  } else {
+    if (!is.character(file) || length(file) != 1L || !nzchar(file)) {
+      stop("logger_init(): 'file' must be a non-empty string")
+    }
+    # logger_emit() never fails, so writing to a directory would lose every
+    # event silently
+    if (dir.exists(file)) {
+      stop(sprintf("logger_init(): file %s is a directory; pass it as 'dir'", file))
+    }
+    dir.create(dirname(file), showWarnings = FALSE, recursive = TRUE)
+    log_file <- file.path(normalizePath(dirname(file), mustWork = TRUE),
+                          basename(file))
+  }
+  # file.create() would empty an existing log, so only create a missing one
+  if (!file.exists(log_file)) file.create(log_file)
   .obkit_state$log_file <- log_file
   .obkit_state$warned_uninit <- FALSE
   invisible(log_file)

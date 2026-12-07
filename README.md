@@ -40,7 +40,7 @@ prefix makes the grouping explicit.
 
 ```r
 library(obkit)
-logger_init("/path/to/logs")
+logger_init(dir = "/path/to/logs")
 logger_emit("align", "start")
 ```
 

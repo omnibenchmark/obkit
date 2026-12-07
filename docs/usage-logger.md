@@ -21,11 +21,22 @@ pip install obkit
 ```python
 from obkit.logger import init_logger, emit
 
-init_logger("/path/to/logs")
+init_logger(dir="/path/to/logs")
 ```
 
-`init_logger(path)` creates the directory if needed and sets the output
-file to `<path>/obkit-events.jsonl`. Must be called before any `emit`.
+`init_logger(dir=...)` creates the directory if needed and sets the output
+file to `<dir>/obkit-events.jsonl`. Must be called before any `emit`.
+
+To write to a file of your choosing instead, such as the path omnibenchmark
+passes for an events output (`--output events=PATH`), pass it as `file`:
+
+```python
+init_logger(file=args.outputs["events"])
+```
+
+Give either `dir` or `file`, by name, not both. Missing directories are created, and
+so is the log file (empty), so it exists even if nothing is emitted. A `file`
+that is an existing directory is an error.
 
 ```python
 emit("align", "start")
@@ -50,7 +61,7 @@ Raises `ValueError` on bad arguments.
 ```python
 from obkit.logger import init_logger, emit
 
-init_logger("/data/logs/run42")
+init_logger(dir="/data/logs/run42")
 
 emit("download", "start")
 fetch_data()
@@ -80,12 +91,17 @@ devtools::install("r/obkit")
 ```r
 library(obkit)
 
-logger_init(path)
+logger_init(dir = ...)
 ```
 
-`logger_init(path)` creates the directory if needed and configures the
-output file to `<path>/obkit-events.jsonl`. Returns the resolved
+`logger_init(dir = ...)` creates the directory if needed and configures the
+output file to `<dir>/obkit-events.jsonl`. Returns the resolved
 path invisibly.
+
+`logger_init(file = ...)` writes to that file instead, such as the path
+omnibenchmark passes for an events output (`--output events=PATH`). Give
+either `dir` or `file`, by name, not both. Either way the log file is created at
+init.
 
 ```r
 logger_emit(event, phase, attrs = NULL)
@@ -106,7 +122,7 @@ arguments.
 ```r
 library(obkit)
 
-logger_init("/data/logs/run42")
+logger_init(dir = "/data/logs/run42")
 
 logger_emit("download", "start")
 fetch_data()

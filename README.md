@@ -1,6 +1,7 @@
 # obkit
 
 [![obkit status badge](https://omnibenchmark.r-universe.dev/obkit/badges/version)](https://omnibenchmark.r-universe.dev/obkit)
+[![PyPI](https://img.shields.io/pypi/v/obkit)](https://pypi.org/project/obkit/)
 
 Utility toolkit for [omnibenchmark](https://omnibenchmark.org) modules and
 snakemake workflows. Available for Python and R. Zero or near-zero

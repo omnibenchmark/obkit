@@ -119,6 +119,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
+          pattern: "*-dist"
           path: artifacts/
       - name: Upload
         env:

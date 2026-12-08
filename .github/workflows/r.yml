@@ -13,13 +13,16 @@ jobs:
   r:
     name: R tests
     runs-on: ubuntu-latest
+    container: ghcr.io/rocker-org/r-ver:latest
     steps:
       - uses: actions/checkout@v7
-      - uses: r-lib/actions/setup-r@v2
-        with:
-          r-version: release
-      - uses: r-lib/actions/setup-r-dependencies@v2
-        with:
-          working-directory: r/obkit
+      - name: Install dependencies
+        # Imports and Suggests from DESCRIPTION, as binaries
+        run: |
+          Rscript -e '
+            d <- read.dcf("r/obkit/DESCRIPTION", c("Imports", "Suggests"))
+            pkgs <- trimws(sub("[(].*", "", unlist(strsplit(d[!is.na(d)], ","))))
+            install.packages(pkgs[nzchar(pkgs)], Ncpus = 4L)
+          '
       - name: Test
         run: Rscript -e 'testthat::test_local("r/obkit")'

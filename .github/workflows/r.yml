@@ -1,13 +1,13 @@
 name: R
 
 on:
+  # every push to main runs in full, to catch breakage from upstream changes
   push:
     branches: [main]
-    paths: &paths
+  pull_request:
+    paths:
       - "r/**"
       - ".github/workflows/r.yml"
-  pull_request:
-    paths: *paths
 
 jobs:
   r:

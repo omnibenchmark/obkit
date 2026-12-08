@@ -1,13 +1,13 @@
 name: Python
 
 on:
+  # every push to main runs in full, to catch breakage from upstream changes
   push:
     branches: [main]
-    paths: &paths
+  pull_request:
+    paths:
       - "python/**"
       - ".github/workflows/python.yml"
-  pull_request:
-    paths: *paths
 
 jobs:
   python:

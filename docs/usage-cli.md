@@ -24,7 +24,10 @@ obkit handles the rest without any declaration: it drops `--output_dir` and
 `--from-files` (`None` for a module that is not a gather).
 
 The R package provides the same steps as `cli_schema()`, `cli_inputs()`,
-`cli_params()`, `cli_outputs()` and `cli_parse()`.
+`cli_params()`, `cli_outputs()` and `cli_parse()`, with `cli_param(type,
+default, choices)` for a param with a default, choices, or both. The rule
+is the same in both languages: a param without a default is required, and
+`default = NULL` makes it optional.
 
 ---
 

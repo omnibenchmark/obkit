@@ -25,8 +25,9 @@ obkit handles the rest without any declaration: it drops `--output_dir` and
 
 The R package provides the same steps as `cli_schema()`, `cli_inputs()`,
 `cli_params()`, `cli_outputs()` and `cli_parse()`, with `cli_param(type,
-default, choices)` for a param with a default, choices, or both. In R, a
-param without a default is `NA` when absent, not an error.
+default, choices)` for a param with a default, choices, or both. The rule
+is the same in both languages: a param without a default is required, and
+`default = NULL` makes it optional.
 
 ---
 

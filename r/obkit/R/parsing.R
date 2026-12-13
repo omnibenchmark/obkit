@@ -25,6 +25,10 @@
   switch(type, integer = as.integer(x), numeric = as.numeric(x), x)
 }
 
+# Flags ob passes to every module. cli_parse() handles them, so cli_schema()
+# skips a schema entry for one of them
+.OB_FLAGS <- c("--output", "--output_dir", "--name", "--from-files")
+
 # A CLI spec accumulates schema args, params and outputs; the argparser parser
 # is only built at parse time, so the cli_*() steps can come in any order.
 .new_cli <- function() {
@@ -47,7 +51,9 @@
 #' Reads the `args` array of a JSON schema file and adds each entry to the
 #' command-line spec. Each entry needs a `flag`, and may have a `help` string
 #' and a `type` (`"integer"`, `"number"` or `"string"`; anything else is
-#' treated as a string).
+#' treated as a string). Entries for ob's own flags (`--output`,
+#' `--output_dir`, `--name`, `--from-files`) are skipped: [cli_parse()]
+#' handles those.
 #'
 #' The `cli_*()` functions ([cli_schema()], [cli_params()], [cli_outputs()])
 #' can be called in any order, and any of them can start a pipeline. Nothing
@@ -88,10 +94,12 @@ cli_schema <- function(..., description = NULL) {
   if (is.null(ob$description))
     ob$description <- description %||% schema$stage %||%
       tools::file_path_sans_ext(basename(path))
-  for (a in schema$args)
+  for (a in schema$args) {
+    if (a$flag %in% .OB_FLAGS) next
     ob$args[[length(ob$args) + 1L]] <-
       # no defaults in a schema: every arg is required
       list(flag = a$flag, type = a$type, help = a$help %||% "", required = TRUE)
+  }
   ob
 }
 

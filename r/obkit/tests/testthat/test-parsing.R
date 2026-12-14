@@ -1,7 +1,7 @@
 make_schema <- function() {
   path <- tempfile(fileext = ".json")
   writeLines('{"stage": "demo", "args": [
-    {"flag": "--name", "type": "string", "help": "Name"},
+    {"flag": "--label", "type": "string", "help": "Label"},
     {"flag": "--n_comp", "type": "integer"}]}', path)
   path
 }
@@ -10,10 +10,10 @@ test_that("cli pipeline parses schema args, params and outputs", {
   ob <- cli_schema(make_schema()) |>
     cli_params(dataset_name = "character", scale = "numeric", verbose = "logical") |>
     cli_outputs("a", "b")
-  args <- cli_parse(ob, c("--name", "x", "--n_comp", "5",
+  args <- cli_parse(ob, c("--label", "x", "--n_comp", "5",
                           "--dataset_name", "d", "--scale", "1.5", "--verbose",
                           "--output", "a=out/a.tsv", "--output=b=dir/x=y.tsv"))
-  expect_equal(args$name, "x")
+  expect_equal(args$label, "x")
   expect_equal(args$n_comp, 5L)
   expect_equal(args$dataset_name, "d")
   expect_equal(args$scale, 1.5)
@@ -23,7 +23,7 @@ test_that("cli pipeline parses schema args, params and outputs", {
 
 test_that("outputs are empty when none supplied", {
   ob <- cli_schema(make_schema()) |> cli_outputs("a")
-  expect_equal(cli_parse(ob, c("--name", "x", "--n_comp", "5"))$outputs, list())
+  expect_equal(cli_parse(ob, c("--label", "x", "--n_comp", "5"))$outputs, list())
 })
 
 test_that("errors are informative", {
@@ -37,7 +37,7 @@ test_that("errors are informative", {
 })
 
 test_that("steps can be chained in any order", {
-  argv <- c("--name", "x", "--n_comp", "5", "--dataset_name", "d",
+  argv <- c("--label", "x", "--n_comp", "5", "--dataset_name", "d",
             "--output", "a=out/a.tsv")
   expected <- cli_schema(make_schema()) |>
     cli_params(dataset_name = "character") |>
@@ -92,16 +92,16 @@ test_that("a param without a default is required, as in Python", {
                seed = cli_param("integer", default = NULL),
                verbose = "logical")
   # all missing ones are reported together, a logical one included
-  expect_error(cli_parse(ob, c("--name", "x")),
+  expect_error(cli_parse(ob, c("--label", "x")),
                "the following arguments are required: --n_comp, --k, --method, --verbose")
-  args <- cli_parse(ob, c("--name", "x", "--n_comp", "5", "--k", "3",
+  args <- cli_parse(ob, c("--label", "x", "--n_comp", "5", "--k", "3",
                           "--method", "m", "--verbose", "False"))
   expect_identical(args$k, 3L)
   expect_false(args$verbose)
   # default = NULL: optional, NULL when absent
   expect_true("seed" %in% names(args))
   expect_null(args$seed)
-  args <- cli_parse(ob, c("--name", "x", "--n_comp", "5", "--k", "3",
+  args <- cli_parse(ob, c("--label", "x", "--n_comp", "5", "--k", "3",
                           "--method", "m", "--verbose", "--seed", "42"))
   expect_identical(args$seed, 42L)
 })
@@ -160,16 +160,38 @@ test_that("cli_param checks its default and choices", {
   expect_error(cli_param(c("integer", "numeric")), "single string")
 })
 
-test_that("ob's --name and --output_dir are skipped unless declared", {
+test_that("ob's --name and --output_dir are skipped and cannot be declared", {
   ob <- cli_params(k = "integer")
   args <- cli_parse(ob, c("--output_dir", "out/x", "--name", "m", "--k", "1",
                           "--name=m"))
   expect_identical(args$k, 1L)
   expect_false(any(c("name", "output_dir") %in% names(args)))
-  # a schema that declares --name keeps it as an ordinary, required arg
-  ob <- cli_schema(make_schema())
-  args <- cli_parse(ob, c("--name", "x", "--n_comp", "5", "--output_dir", "d"))
-  expect_equal(args$name, "x")
-  expect_false("output_dir" %in% names(args))
-  expect_error(cli_parse(ob, c("--n_comp", "5")), "required: --name")
+  # ob passes them until api 0.10, so a module cannot declare them yet
+  expect_error(cli_params(name = "character"),
+               "cli_params\\(\\): 'name' is reserved by obkit")
+  expect_error(cli_params(output_dir = cli_param("character", default = NULL)),
+               "'output_dir' is reserved")
+  path <- tempfile(fileext = ".json")
+  writeLines('{"args": [{"flag": "--name", "type": "string"}]}', path)
+  expect_error(cli_schema(path), "cli_schema\\(\\): 'name' is reserved by obkit")
+})
+
+test_that("schema entries for --output and --from-files are skipped", {
+  path <- tempfile(fileext = ".json")
+  writeLines('{"stage": "GATHER", "args": [
+    {"flag": "--from-files", "type": "path"},
+    {"flag": "--output", "type": "string"},
+    {"flag": "--truth_tsv", "type": "path"}]}', path)
+  ob <- cli_schema(path) |> cli_outputs("table_tsv")
+  args <- cli_parse(ob, c("--output_dir", "d", "--name", "m",
+                          "--from-files", "m.json", "--truth_tsv", "t.tsv",
+                          "--output", "table_tsv=o.tsv"))
+  expect_equal(args$from_files, "m.json")
+  expect_equal(args$truth_tsv, "t.tsv")
+  expect_equal(args$outputs, list(table_tsv = "o.tsv"))
+  expect_false(any(c("name", "output_dir", "output") %in% names(args)))
+  # none of them is a required arg; the stage's own input still is
+  expect_null(cli_parse(ob, c("--truth_tsv", "t.tsv"))$from_files)
+  expect_error(cli_parse(ob, c("--from-files", "m.json")),
+               "arguments are required: --truth_tsv$")
 })

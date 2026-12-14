@@ -145,8 +145,9 @@ A declared output that ob did not pass gives a warning and is left out of
 A schema lives in the module repo. `schema()` reads its `args` list: each
 entry becomes an input named `dest`, or the flag with leading dashes stripped
 and `.`/`-` turned into `_` (`--scores.tsv` becomes `scores_tsv`). `type` is
-ignored; `help` shows in `--help`; `--output_dir`, `--name` and
-`--from-files` entries are skipped.
+ignored; `help` shows in `--help`; `--output` and `--from-files` entries are
+skipped, and an `--output_dir` or `--name` entry is an error (reserved until
+api 0.10).
 
 ```json
 {

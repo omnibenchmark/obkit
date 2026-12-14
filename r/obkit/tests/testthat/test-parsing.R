@@ -160,27 +160,27 @@ test_that("cli_param checks its default and choices", {
   expect_error(cli_param(c("integer", "numeric")), "single string")
 })
 
-test_that("ob's --name and --output_dir are skipped unless declared", {
+test_that("ob's --name and --output_dir are skipped and cannot be declared", {
   ob <- cli_params(k = "integer")
   args <- cli_parse(ob, c("--output_dir", "out/x", "--name", "m", "--k", "1",
                           "--name=m"))
   expect_identical(args$k, 1L)
   expect_false(any(c("name", "output_dir") %in% names(args)))
-  # declared with cli_params(), --name is an ordinary, required param
-  ob <- cli_params(name = "character")
-  args <- cli_parse(ob, c("--name", "x", "--output_dir", "d"))
-  expect_equal(args$name, "x")
-  expect_false("output_dir" %in% names(args))
-  expect_error(cli_parse(ob, character()), "required: --name")
+  # ob passes them until api 0.10, so a module cannot declare them yet
+  expect_error(cli_params(name = "character"),
+               "cli_params\\(\\): 'name' is reserved by obkit")
+  expect_error(cli_params(output_dir = cli_param("character", default = NULL)),
+               "'output_dir' is reserved")
+  path <- tempfile(fileext = ".json")
+  writeLines('{"args": [{"flag": "--name", "type": "string"}]}', path)
+  expect_error(cli_schema(path), "cli_schema\\(\\): 'name' is reserved by obkit")
 })
 
-test_that("schema entries for ob's own flags are skipped", {
+test_that("schema entries for --output and --from-files are skipped", {
   path <- tempfile(fileext = ".json")
   writeLines('{"stage": "GATHER", "args": [
     {"flag": "--from-files", "type": "path"},
     {"flag": "--output", "type": "string"},
-    {"flag": "--output_dir", "type": "path"},
-    {"flag": "--name", "type": "string"},
     {"flag": "--truth_tsv", "type": "path"}]}', path)
   ob <- cli_schema(path) |> cli_outputs("table_tsv")
   args <- cli_parse(ob, c("--output_dir", "d", "--name", "m",

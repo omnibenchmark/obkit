@@ -25,6 +25,17 @@
   switch(type, integer = as.integer(x), numeric = as.numeric(x), x)
 }
 
+# ob's flags that cli_parse() reads itself: cli_schema() skips them
+.OB_FLAGS <- c("--output", "--from-files")
+
+# ob passes these until api 0.10, so a module cannot declare them yet;
+# cli_parse() drops them
+.OB_RESERVED <- c("--name", "--output_dir")
+
+.cli_reserved <- function(step, flag)
+  stop(sprintf("%s: '%s' is reserved by obkit; choose another name",
+               step, sub("^--", "", flag)), call. = FALSE)
+
 # A CLI spec accumulates schema args, params and outputs; the argparser parser
 # is only built at parse time, so the cli_*() steps can come in any order.
 .new_cli <- function() {
@@ -47,7 +58,9 @@
 #' Reads the `args` array of a JSON schema file and adds each entry to the
 #' command-line spec. Each entry needs a `flag`, and may have a `help` string
 #' and a `type` (`"integer"`, `"number"` or `"string"`; anything else is
-#' treated as a string).
+#' treated as a string). Entries for `--output` and `--from-files` are
+#' skipped: [cli_parse()] reads those itself. An entry for `--name` or
+#' `--output_dir` is an error: ob passes those until api 0.10.
 #'
 #' The `cli_*()` functions ([cli_schema()], [cli_params()], [cli_outputs()])
 #' can be called in any order, and any of them can start a pipeline. Nothing
@@ -88,10 +101,13 @@ cli_schema <- function(..., description = NULL) {
   if (is.null(ob$description))
     ob$description <- description %||% schema$stage %||%
       tools::file_path_sans_ext(basename(path))
-  for (a in schema$args)
+  for (a in schema$args) {
+    if (a$flag %in% .OB_FLAGS) next
+    if (a$flag %in% .OB_RESERVED) .cli_reserved("cli_schema()", a$flag)
     ob$args[[length(ob$args) + 1L]] <-
       # no defaults in a schema: every arg is required
       list(flag = a$flag, type = a$type, help = a$help %||% "", required = TRUE)
+  }
   ob
 }
 
@@ -147,7 +163,8 @@ cli_param <- function(type, default, choices = NULL) {
 #' Declare additional parameters
 #'
 #' Adds one `--<name>` argument per named argument in `...`, on top of those
-#' from any schema. May be called more than once, in any order relative to
+#' from any schema; `name` and `output_dir` are reserved until api 0.10. May
+#' be called more than once, in any order relative to
 #' the other `cli_*()` functions.
 #'
 #' @param ... Optionally an `obkit_cli` object (supplied automatically when
@@ -170,6 +187,7 @@ cli_params <- function(...) {
       (is.null(names(params)) || any(names(params) == "")))
     stop("all parameters must be named, e.g. n_comp = \"integer\"", call. = FALSE)
   for (nm in names(params)) {
+    if (paste0("--", nm) %in% .OB_RESERVED) .cli_reserved("cli_params()", nm)
     p <- params[[nm]]
     if (!inherits(p, "obkit_cli_param")) p <- cli_param(p)
     ob$args[[length(ob$args) + 1L]] <-
@@ -215,7 +233,7 @@ cli_outputs <- function(...) {
 #' outside a param's `choices`; see [cli_param()]. An absent optional param
 #' (`default = NULL`) is `NULL`. A logical param takes both forms ob writes:
 #' a bare `--flag` (`TRUE`) and `--flag False`. ob's `--name` and
-#' `--output_dir` are skipped, unless the module declares them.
+#' `--output_dir` are skipped.
 #'
 #' @param ob An `obkit_cli` object.
 #' @param argv Character vector of arguments. Defaults to
@@ -246,10 +264,8 @@ cli_parse <- function(ob, argv = commandArgs(trailingOnly = TRUE)) {
   for (a in ob$args)
     if (.cli_type(a$type) == "logical") logical_flags <- c(logical_flags, a$flag)
 
-  # ob still passes --name and --output_dir (dropped at api 0.10; paths come
-  # from --output): skip them, unless the module declares them itself
-  declared <- vapply(ob$args, `[[`, "", "flag")
-  drop <- setdiff(c("--name", "--output_dir"), declared)
+  # ob passes --name and --output_dir until api 0.10; paths come from --output
+  drop <- .OB_RESERVED
 
   outputs <- list()
   from_files <- NULL

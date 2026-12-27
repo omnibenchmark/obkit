@@ -9,12 +9,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ._parse import parse
-from ._schema import Input, read_schema
+from ._schema import OB_FLAGS, Input, flag_name, read_schema
 from ._types import ParamT, ParamType, Value, param_type
 
-# names an input or param cannot take: they would clash with the result's
-# `outputs` and `from_files`, or with the dests of ob's own flags
-_RESERVED = frozenset({"outputs", "from_files", "output", "output_dir", "name", "help"})
+# ob passes --name and --output_dir until api 0.10
+_OB_RESERVED = frozenset({"name", "output_dir"})
+# also ob's flags that obkit reads, the result's `outputs`, and --help
+_RESERVED = _OB_RESERVED | {flag_name(f) for f in OB_FLAGS} | {"outputs", "help"}
 
 
 class SpecError(ValueError):

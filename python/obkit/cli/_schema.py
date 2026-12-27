@@ -6,9 +6,9 @@ import json
 from pathlib import Path
 from typing import NamedTuple
 
-# flags ob passes to every module; obkit handles them, so a schema entry for
-# one of them is skipped
-OB_FLAGS = frozenset({"--output", "--output_dir", "--name", "--from-files"})
+# ob's flags that `.parse()` reads itself: a schema entry for one is skipped.
+# `--name` and `--output_dir` are reserved names instead (until api 0.10).
+OB_FLAGS = frozenset({"--output", "--from-files"})
 
 
 class Input(NamedTuple):
@@ -17,6 +17,11 @@ class Input(NamedTuple):
     name: str  # attribute name in the result
     flag: str  # option on the command line
     help: str = ""
+
+
+def flag_name(flag: str) -> str:
+    """A flag's attribute name: `--scores.tsv` -> `scores_tsv`."""
+    return flag[2:].replace(".", "_").replace("-", "_")
 
 
 def read_schema(path: str | Path) -> list[Input]:
@@ -32,9 +37,9 @@ def read_schema(path: str | Path) -> list[Input]:
             raise ValueError(f'{path}: an entry needs a "flag" such as "--x"')
         if flag in OB_FLAGS:
             continue
-        name = entry.get("dest") or flag[2:].replace(".", "_").replace("-", "_")
+        name = entry.get("dest") or flag_name(flag)
         inputs.append(Input(name, flag, entry.get("help", "")))
     return inputs
 
 
-__all__ = ["OB_FLAGS", "Input", "read_schema"]
+__all__ = ["OB_FLAGS", "Input", "flag_name", "read_schema"]

@@ -120,11 +120,9 @@ def test_schema_dest_and_flag_names(run):
 
 
 def test_schema_skips_ob_entries_and_ignores_type(run, tmp_path):
-    # --output_dir and --name are ob's own, so the schema adds no inputs
-    args = cli.schema(SCHEMAS / "reserved.json").parse(
-        ["--name", "m", "--output_dir", "o"]
-    )
-    assert vars(args) == {"from_files": None, "outputs": {}}
+    # ob passes --output_dir and --name until api 0.10: reserved
+    with pytest.raises(SpecError, match="schema\\(\\): 'output_dir' is reserved"):
+        cli.schema(SCHEMAS / "reserved.json")
     # --from-files is always read, so not an input
     manifest = run["tmp"] / "lineage.json"
     manifest.write_text("{}")

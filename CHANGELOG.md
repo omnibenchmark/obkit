@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/omnibenchmark/obkit/compare/v0.2.0...v0.2.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **cli:** cli_schema() skips ob's own flags, as Python does ([#17](https://github.com/omnibenchmark/obkit/issues/17)) ([48c4db7](https://github.com/omnibenchmark/obkit/commit/48c4db7d3de4a03a7586b542c5a9c2deb9d5b554))
+
 ## [0.2.0](https://github.com/omnibenchmark/obkit/compare/v0.1.0...v0.2.0) (2026-12-08)
 
 
